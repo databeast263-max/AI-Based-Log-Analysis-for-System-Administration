@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>AI-Based Log Analysis for System Administration</title>
+<style>
+  :root{
+    --blue-deep:#1f5fd6; --blue-mid:#2f6fed; --blue-bg:#eaf1ff; --blue-border:#bcd2fb;
+    --text:#17335e; --text-muted:#4c6390; --green:#1f9d55;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{font-family:'Segoe UI', Arial, sans-serif;background:#f4f7fc;color:var(--text);line-height:1.6;}
+  .wrap{max-width:960px;margin:0 auto;padding:0 24px;}
+
+  /* ---------- Source switcher ---------- */
+
+
+  /* ---------- Side navigation ---------- */
+  :root{--side-w:290px;}
+  .side{position:fixed;top:0;bottom:0;left:0;width:var(--side-w);background:#fff;border-right:1px solid var(--blue-border);display:flex;flex-direction:column;z-index:60;}
+  .side-title{padding:20px 20px 14px;border-bottom:1px solid var(--blue-border);}
+  .side-title strong{display:block;font-size:16px;color:var(--blue-deep);line-height:1.25;}
+  .side-title span{font-size:12.5px;color:var(--text-muted);}
+  .side-scroll{flex:1;overflow-y:auto;padding:10px 10px 24px;}
+  .sg + .sg{margin-top:4px;}
+  .sg-head{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--text);}
+  .sg-head:hover{background:var(--blue-bg);}
+  .sg-head:focus-visible,.item:focus-visible,.mbtn:focus-visible{outline:2px solid var(--blue-deep);outline-offset:2px;}
+  .sg-head .nm{flex:1;}
+  .sg-head .chev{flex:none;width:16px;height:16px;transition:transform .2s ease;color:var(--text-muted);}
+  .sg-head[aria-expanded="true"] .chev{transform:rotate(90deg);}
+  .sg-head[aria-expanded="true"]{background:var(--blue-bg);color:var(--blue-deep);}
+  .sg-body{padding:4px 0 6px 22px;margin-left:12px;border-left:2px solid var(--blue-border);}
+  .item{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 12px;margin:1px 0;border-radius:8px;cursor:pointer;font-size:13.5px;color:var(--text-muted);}
+  .item:hover{background:var(--blue-bg);color:var(--text);}
+  .item[aria-current="page"]{background:var(--blue-mid);color:#fff;font-weight:600;}
+  .content{margin-left:var(--side-w);min-width:0;}
+  .mbar{display:none;position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--blue-border);align-items:center;gap:12px;padding:10px 16px;}
+  .mbtn{all:unset;box-sizing:border-box;cursor:pointer;width:38px;height:38px;border-radius:10px;border:1px solid var(--blue-border);background:var(--blue-bg);display:flex;align-items:center;justify-content:center;}
+  .mbtn svg{width:20px;height:20px;}
+  .mbar .mt{font-weight:700;font-size:14.5px;color:var(--blue-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .scrim{display:none;position:fixed;inset:0;background:rgba(23,51,94,.45);z-index:55;}
+  @media (max-width:900px){
+    .side{transform:translateX(-100%);transition:transform .25s ease;box-shadow:0 0 30px rgba(23,51,94,.25);}
+    body.nav-open .side{transform:none;}
+    body.nav-open .scrim{display:block;}
+    .content{margin-left:0;}
+    .mbar{display:flex;}
+  }
+  @media (prefers-reduced-motion:reduce){.side,.sg-head .chev{transition:none;}}
+  .view{display:none;}
+  .view.active{display:block;}
+  .js-off .view{display:block;border-bottom:6px solid var(--blue-border);}
+
+  /* ---------- Hero ---------- */
+  .hero{background:linear-gradient(135deg,var(--blue-deep),var(--blue-mid));color:#fff;padding:70px 0 60px;text-align:center;}
+  .hero .icon-badge{width:70px;height:70px;border-radius:20px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;}
+  .hero .icon-badge svg{width:38px;height:38px;}
+  .hero h1{font-size:clamp(24px,4vw,40px);margin-bottom:12px;}
+  .hero p{max-width:620px;margin:0 auto;font-size:17px;color:#dce8ff;}
+
+  /* ---------- Sections ---------- */
+  section{padding:56px 0;}
+  h2{font-size:24px;color:var(--blue-deep);margin-bottom:8px;}
+  .section-sub{color:var(--text-muted);margin-bottom:28px;max-width:640px;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;}
+  .card{background:#fff;border:1px solid var(--blue-border);border-radius:16px;padding:20px;box-shadow:0 2px 8px rgba(23,51,94,.06);transition:transform .2s ease, box-shadow .2s ease;}
+  .card:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(31,95,214,.15);}
+  .card .icon{width:42px;height:42px;border-radius:12px;background:var(--blue-bg);display:flex;align-items:center;justify-content:center;margin-bottom:12px;}
+  .card .icon svg{width:24px;height:24px;}
+  .card h3{font-size:16px;margin-bottom:6px;color:var(--text);}
+  .card p{font-size:14px;color:var(--text-muted);}
+
+  .flow-list{background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:18px;padding:22px 26px;}
+  .flow-item{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--blue-border);}
+  .flow-item:last-child{border-bottom:none;}
+  .flow-item .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--blue-mid);}
+  .flow-item .txt strong{display:block;color:var(--text);font-size:14.5px;}
+  .flow-item .txt span{color:var(--text-muted);font-size:13.5px;}
+
+  .benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;}
+  .benefit{text-align:center;padding:22px 16px;background:#fff;border:1px solid var(--blue-border);border-radius:16px;}
+  .benefit .num{font-size:22px;font-weight:800;color:var(--blue-mid);display:block;margin-bottom:4px;}
+  .benefit .lbl{font-size:13.5px;color:var(--text-muted);}
+  #view-manual .benefit .num{font-size:20px;}
+
+  /* callout tying this back to the pipeline (Manual Uploads) */
+  .callout{background:#fff4e0;border:1px solid #f2cf8c;border-radius:16px;padding:20px 24px;display:flex;gap:14px;align-items:flex-start;}
+  .callout svg{flex:none;width:26px;height:26px;margin-top:2px;}
+  .callout p{font-size:14.5px;color:#7a5a12;}
+  .callout strong{color:#5c4209;}
+
+  footer{text-align:center;padding:30px 0;color:var(--text-muted);font-size:13px;border-top:1px solid var(--blue-border);}
+  .pager{display:flex;justify-content:space-between;gap:12px;max-width:960px;margin:0 auto;padding:0 24px 40px;}
+  .pager button{font:inherit;font-size:14px;color:var(--blue-deep);background:#fff;border:1px solid var(--blue-border);border-radius:10px;padding:10px 16px;cursor:pointer;}
+  .pager button:hover{background:var(--blue-bg);}
+  .pager button:disabled{visibility:hidden;}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}.card{transition:none;}}
+
+  /* ---------- Clickable cards ---------- */
+  .card[data-slug]{cursor:pointer;display:flex;flex-direction:column;}
+  .card[data-slug] p{flex:1;}
+  .card .more{display:inline-block;margin-top:14px;font-size:13px;font-weight:600;color:var(--blue-mid);}
+  .card[data-slug]:hover .more{text-decoration:underline;}
+  .card[data-slug]:focus-visible{outline:2px solid var(--blue-deep);outline-offset:3px;}
+
+  /* ---------- Detail view ---------- */
+  .hero .eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#cfe0ff;margin-bottom:10px;}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;color:var(--text-muted);margin-bottom:20px;}
+  .crumbs button{all:unset;box-sizing:border-box;cursor:pointer;color:var(--blue-deep);font-weight:600;border-radius:6px;padding:2px 4px;}
+  .crumbs button:hover{text-decoration:underline;}
+  .crumbs button:focus-visible,.rel:focus-visible,.dpager button:focus-visible{outline:2px solid var(--blue-deep);outline-offset:2px;}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;}
+  .chip{background:#fff;border:1px solid var(--blue-border);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--text);}
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
+  .q{background:#fff;border:1px solid var(--blue-border);border-radius:16px;padding:18px 20px;display:flex;gap:14px;align-items:flex-start;box-shadow:0 2px 8px rgba(23,51,94,.06);}
+  .q b{flex:none;width:30px;height:30px;border-radius:10px;background:var(--blue-bg);color:var(--blue-mid);display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .q span{font-size:14.5px;color:var(--text);}
+  .callout.stack{flex-direction:column;gap:10px;}
+  .callout .row{display:flex;gap:14px;align-items:flex-start;}
+  .callout .row + .row{border-top:1px solid #f2cf8c;padding-top:10px;}
+  .relgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;}
+  .rel{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid var(--blue-border);border-radius:16px;padding:18px 20px;box-shadow:0 2px 8px rgba(23,51,94,.06);display:block;transition:transform .2s ease, box-shadow .2s ease;}
+  .rel:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(31,95,214,.15);}
+  .rel small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;}
+  .rel strong{display:block;font-size:15.5px;color:var(--text);margin-bottom:4px;}
+  .rel span{display:block;font-size:13.5px;color:var(--text-muted);}
+  .rel em{display:inline-block;margin-top:10px;font-style:normal;font-size:13px;font-weight:600;color:var(--blue-mid);}
+  .dpager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;max-width:960px;margin:0 auto;padding:0 24px 40px;}
+  .dpager button{font:inherit;font-size:14px;color:var(--blue-deep);background:#fff;border:1px solid var(--blue-border);border-radius:10px;padding:10px 16px;cursor:pointer;max-width:100%;text-align:left;}
+  .dpager button:hover{background:var(--blue-bg);}
+  .dpager button:disabled{visibility:hidden;}
+  .flow-item[data-slug]{cursor:pointer;border-radius:12px;}
+  .flow-item[data-slug]:hover{background:var(--blue-bg);}
+  .flow-item[data-slug]:focus-visible{outline:2px solid var(--blue-deep);outline-offset:2px;}
+  .flow-item .more{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--blue-mid);}
+  @media (prefers-reduced-motion:reduce){.rel{transition:none;}}
+  .bdg{display:inline-block;color:#fff;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;vertical-align:middle;margin-left:6px}
+  .btn{font:inherit;font-size:14px;font-weight:600;color:#fff;background:var(--blue-deep);border:1px solid var(--blue-deep);border-radius:10px;padding:8px 16px;cursor:pointer}
+  .btn:hover{background:var(--blue-mid)} .btn:disabled{opacity:.6;cursor:default}
+  .btn.ghost{background:#fff;color:var(--blue-deep)} .btn.ghost:hover{background:var(--blue-bg)}
+  .note{font-size:13px;color:var(--text-muted)}
+  .tfil{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--text-muted);margin:0 0 10px}
+  .tfil input,.tfil select{font:inherit;font-size:14px;font-weight:400;color:var(--text);padding:8px 10px;border:1px solid var(--blue-border);border-radius:8px;background:#fff;max-width:340px;width:100%}
+  .tscroll{overflow-x:auto;max-width:100%;border:1px solid var(--blue-border);border-radius:12px;background:#fff}
+  table.dt{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.dt th{position:sticky;top:0;background:var(--blue-bg);color:var(--blue-deep);text-align:left;padding:9px 12px;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--blue-border)}
+  table.dt td{padding:7px 12px;border-top:1px solid #e3ebf9;vertical-align:top}
+  table.dt tr:nth-child(even) td{background:#f8faff}
+  table.dt tr.bad td{background:#fdecea} table.dt tr.art td{background:#fff4e3} table.dt tr.dup td{background:#f1ecfb}
+  .tscroll{max-height:460px;overflow-y:auto}
+  .tcount{font-size:12.5px;color:var(--text-muted);margin:6px 2px 14px}
+  .mono{font-family:Consolas,Menlo,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all}
+  mark{background:#ffd98a;color:#5a3b00;border-radius:3px;padding:0 3px;font-size:11px}
+  .jsonp{background:#0f2447;color:#d8e6ff;padding:16px;border-radius:12px;overflow:auto;font-size:13px}
+  .sh4{font-size:15px;color:var(--blue-deep);margin:22px 0 8px}
+  .livelinks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;font-size:13px;color:var(--text-muted)}
+  .livelinks button{font:inherit;font-size:13px;color:var(--blue-deep);background:#fff;border:1px solid var(--blue-border);border-radius:999px;padding:5px 12px;cursor:pointer}
+  .livelinks button:hover{background:var(--blue-bg)}
+  .demo-wrap{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+  .trk{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+  .trk-side{background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:14px;position:sticky;top:12px}
+  .trk-list{max-height:560px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+  .pl{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+  .pl:hover{background:var(--blue-bg)} .pl.on{background:var(--blue-mid);color:#fff} .pl:focus-visible{outline:2px solid var(--blue-deep)}
+  .pl small{display:block;color:var(--text-muted);font-size:12px} .pl.on small{color:#dce8ff}
+  .dotc{flex:none;width:11px;height:11px;border-radius:50%;display:inline-block}
+  .empty{font-size:13px;color:var(--text-muted);padding:8px}
+  .trk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+  .trk-bar input[type=range]{flex:1 1 200px;min-width:120px}
+  .trk-bar output{font-weight:700;font-size:13.5px;min-width:130px;color:var(--blue-deep)}
+  .mapbox{border:1px solid var(--blue-border);border-radius:14px;overflow:hidden;background:#dbe7fb}
+  #trk-map{height:480px;width:100%;background:#cfe0fa}
+  .maptools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 2px;font-size:13px}
+  .trk-detail{background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:18px;margin-top:6px}
+  .trk-detail h3{font-size:17px;color:var(--text);margin-bottom:4px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 18px;margin:14px 0}
+  .kv dt{font-size:12px;color:var(--text-muted);font-weight:600} .kv dd{font-size:14px}
+  .tl{list-style:none;display:flex;flex-direction:column;gap:2px;max-height:360px;overflow-y:auto;padding:4px}
+  .tl li{display:flex;gap:10px;padding:5px 6px;border-radius:8px;align-items:flex-start;font-size:13px}
+  .tl li.future{opacity:.38} .tl li.cur{background:var(--blue-bg)}
+  .tl li .dotc{margin-top:5px} .tl em{display:block;font-style:normal;color:var(--text-muted);font-size:12px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0;font-size:12.5px}
+  .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+  .hubicon span{display:block;width:16px;height:16px;border:2px solid #fff;box-shadow:0 0 0 1px #1f3f87}
+  .hubicon .sq{background:#7b4fd6} .hubicon .st{background:#1f5fd6;border-radius:4px} .hubicon .di{background:#0f8f9d;border-radius:50%;width:12px;height:12px;margin:2px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .tab{font:inherit;font-size:14px;color:var(--blue-deep);background:#fff;border:1px solid var(--blue-border);border-radius:999px;padding:7px 16px;cursor:pointer}
+  .tab.on{background:var(--blue-mid);color:#fff;border-color:var(--blue-mid)}
+  .runbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:20px}
+  .stages{list-style:none;display:grid;gap:12px;margin-bottom:22px}
+  .stage{display:flex;gap:16px;background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:16px 18px;opacity:.55}
+  .stage.done{opacity:1;border-color:var(--blue-mid)}
+  .sn{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue-bg);color:var(--blue-deep);font-weight:700;display:flex;align-items:center;justify-content:center}
+  .stage.done .sn{background:var(--blue-mid);color:#fff}
+  .sb h3{font-size:16px} .sb p{font-size:13.5px;color:var(--text-muted)}
+  .sc{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px} .sc span{font-size:12.5px;color:var(--text-muted)} .sc b{display:block;font-size:22px;color:var(--blue-deep)}
+  .pend{font-size:12.5px;color:var(--text-muted);margin-top:8px}
+  .verify{border-radius:14px;padding:16px 18px;margin-bottom:10px;font-size:14px}
+  .verify.ok{background:#e9f7ef;border:1px solid #9bd5b3} .verify.bad{background:#fdecea;border:1px solid #e3a199}
+  .verify .tscroll{margin-top:10px;max-height:none}
+  .h2s{font-size:20px;margin:28px 0 12px;color:var(--text)}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+  .tile{background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:14px 16px} .tile span{display:block;font-size:12.5px;color:var(--text-muted)} .tile b{font-size:26px;color:var(--blue-deep)}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+  .cbox{background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:16px;min-width:0} .cbox h3{font-size:15px;margin-bottom:8px}
+  svg.chart{width:100%;height:auto} svg.chart .ct{font-size:12px;fill:#4c6390} svg.chart .ct.b{fill:#17335e;font-weight:700}
+  @media (max-width:900px){ .trk{grid-template-columns:minmax(0,1fr)} .trk-side{position:static} .trk-list{max-height:220px} #trk-map{height:360px} .demo-wrap{padding:20px 16px 40px} }
+  .hero{background:linear-gradient(135deg,#17335e,#1f7a8c)}
+  .band-Critical{background:#c0392b!important} .band-High{background:#d9822b!important} .band-Medium{background:#b8860b!important} .band-Low{background:#7a8fb5!important}
+  .stages2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .st2{font:inherit;text-align:left;background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:var(--text)}
+  .st2:hover{background:var(--blue-bg);border-color:var(--blue-mid)} .st2 .n{width:28px;height:28px;border-radius:50%;background:var(--blue-mid);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .st2 b{font-size:16px} .st2 small{font-size:13px;color:var(--text-muted)}
+  .callout .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .azbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+  .azbar .tfil{margin:0} .filebtn{display:inline-block}
+  textarea{font:inherit;font-family:Consolas,Menlo,monospace;font-size:12.5px;width:100%;padding:10px;border:1px solid var(--blue-border);border-radius:10px;background:#fff;color:var(--text);margin-bottom:10px}
+  .tfil textarea{max-width:none}
+  #az-out{margin-top:22px}
+  .alist{display:flex;flex-direction:column;gap:8px}
+  .al{font:inherit;text-align:left;display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--blue-border);border-radius:12px;padding:10px 14px;cursor:pointer;color:var(--text)}
+  .al:hover{background:var(--blue-bg)} .al .at{flex:1;min-width:0} .al .at small{display:block;color:var(--text-muted);font-size:12.5px;overflow-wrap:anywhere} .al .sc{font-weight:700;color:var(--blue-deep)}
+  .fbar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:10px} .fbar .tfil{margin:0} .chk{font-size:14px;display:flex;gap:6px;align-items:center;padding-bottom:8px}
+  .tscroll.tall{max-height:560px}
+  .azr{cursor:pointer} .azr:hover td{background:var(--blue-bg)!important} .azr.open td{background:#e3edff!important} .azr:focus-visible{outline:2px solid var(--blue-deep);outline-offset:-2px}
+  .azr td:nth-child(5){min-width:260px}
+  .exp td{background:#f4f8ff!important;padding:0!important} .expb{padding:12px 16px;display:grid;gap:8px;font-size:13px}
+  .tag{display:inline-block;background:#fdecea;color:#a1291d;border-radius:4px;font-size:11px;font-weight:700;padding:0 6px}
+  .btn.sm{padding:3px 10px;font-size:12.5px}
+  .trybox{background:#fff;border:1px solid var(--blue-border);border-radius:14px;padding:16px;margin-top:10px;display:grid;gap:8px}
+  table.cm td{text-align:center} table.cm td.diag{background:#e9f7ef!important;font-weight:700} table.cm td.miss{background:#fdecea!important;font-weight:700;color:#a1291d}
+  .eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#cfe0ff;margin-bottom:10px}
+</style></head><body>
+<aside class="side" id="side" aria-label="Sections"><div class="side-title"><strong>AI Log Analysis</strong><span>for System Administration</span></div><nav class="side-scroll" id="navlist"></nav></aside><div class="scrim" id="scrim"></div>
+<div class="content"><div class="mbar"><button type="button" class="mbtn" id="menuBtn" aria-label="Open navigation" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="#1f5fd6" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span class="mt" id="mTitle"></span></div>
+<main id="main"></main></div>
+<script>/* ===== Log analysis engine: sample generator, parser, NLP, Naive Bayes, prioritiser, incidents ===== */
+var LA = (function(){
+  var CATS = ['Security','Authentication','Hardware','Network','Service','Performance','Normal'];
+  var CAT_LABEL = {Security:'Security incident',Authentication:'Authentication',Hardware:'Hardware / disk',Network:'Network',Service:'Service / application',Performance:'Performance / resource',Normal:'Normal activity'};
+  var CAT_COLOR = {Security:'#c0392b',Authentication:'#d9822b',Hardware:'#7b4fd6',Network:'#0f8f9d',Service:'#2f6fed',Performance:'#b8860b',Normal:'#8aa0c4'};
+  var CAT_W = {Security:5,Authentication:3,Hardware:4,Network:3,Service:3.5,Performance:2.5,Normal:0.2};
+
+  function rng(seed){ var s=seed>>>0; return function(){ s=(s+0x6D2B79F5)>>>0; var t=s; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+
+  /* templates: [category, source, text with {slots}] ; source linux|windows|app */
+  var T = [
+   ['Normal','linux','CRON[{pid}]: (root) CMD (/usr/lib/sa/sa1 1 1)'],
+   ['Normal','linux','systemd[1]: Started Session {n} of user {user}.'],
+   ['Normal','linux','sshd[{pid}]: Accepted publickey for {user} from {ipint} port {port} ssh2'],
+   ['Normal','linux','systemd[1]: Started Daily apt download activities.'],
+   ['Normal','linux','sudo: {user} : TTY=pts/0 ; PWD=/home/{user} ; USER=root ; COMMAND=/usr/bin/apt update'],
+   ['Normal','windows','Security 4624 An account was successfully logged on. Account Name: {user} Logon Type: 2'],
+   ['Normal','windows','System 7036 The Windows Update service entered the running state.'],
+   ['Normal','windows','Application 1000 Scheduled backup job completed successfully.'],
+   ['Normal','app','nginx: {ipint} - - "GET /index.html HTTP/1.1" 200 {n}'],
+   ['Normal','app','nginx: {ipint} - - "GET /api/health HTTP/1.1" 200 15'],
+   ['Normal','app','mysqld: [Note] InnoDB: Buffer pool(s) load completed'],
+   ['Authentication','linux','sshd[{pid}]: Failed password for {user} from {ipint} port {port} ssh2'],
+   ['Authentication','linux','sshd[{pid}]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost={ipint} user={user}'],
+   ['Authentication','linux','sudo: {user} : 3 incorrect password attempts ; TTY=pts/1 ; COMMAND=/bin/cat /etc/shadow'],
+   ['Authentication','linux','pam_tally2(sshd:auth): user {user} (1001) tally {n}, deny 5'],
+   ['Authentication','windows','Security 4625 An account failed to log on. Account Name: {user} Logon Type: 3 Source Network Address: {ipint}'],
+   ['Authentication','windows','Security 4740 A user account was locked out. Account Name: {user}'],
+   ['Authentication','windows','Security 4771 Kerberos pre-authentication failed. Account Name: {user}'],
+   ['Security','linux','sshd[{pid}]: Failed password for invalid user {baduser} from {ipext} port {port} ssh2'],
+   ['Security','linux','sshd[{pid}]: Invalid user {baduser} from {ipext} port {port}'],
+   ['Security','linux','sshd[{pid}]: error: maximum authentication attempts exceeded for root from {ipext} port {port} ssh2 [preauth]'],
+   ['Security','linux','kernel: [UFW BLOCK] IN=eth0 OUT= SRC={ipext} DST=10.0.0.5 PROTO=TCP DPT={dport} flags SYN port scan detected'],
+   ['Security','linux','sudo: {user} : user NOT in sudoers ; TTY=pts/2 ; COMMAND=/bin/bash privilege escalation attempt'],
+   ['Security','linux','auditd: ANOM_PROMISCUOUS dev=eth0 prom=256 old_prom=0 auid=4294967295 ses=4294967295'],
+   ['Security','windows','Security 1102 The audit log was cleared. Subject Account Name: {user}'],
+   ['Security','windows','Security 4672 Special privileges assigned to new logon. Account Name: {baduser} unexpected privilege escalation'],
+   ['Security','windows','Security 4625 An account failed to log on. Account Name: {baduser} Logon Type: 10 Source Network Address: {ipext} brute force'],
+   ['Security','windows','Application 1116 Windows Defender malware detected. Threat Name: Trojan:Win32/Agent Severity: Severe'],
+   ['Security','app','nginx: {ipext} - - "GET /../../etc/passwd HTTP/1.1" 400 0 path traversal attempt'],
+   ['Security','app','nginx: {ipext} - - "POST /login.php?id=1 UNION SELECT password FROM users HTTP/1.1" 403 0 sql injection attempt'],
+   ['Hardware','linux','kernel: blk_update_request: I/O error, dev sda, sector {n}'],
+   ['Hardware','linux','kernel: EXT4-fs error (device sda1): ext4_find_entry: reading directory lblock 0 failed'],
+   ['Hardware','linux','smartd[{pid}]: Device: /dev/sdb [SAT], SMART Prefailure Attribute: 5 Reallocated_Sector_Ct changed, disk failing'],
+   ['Hardware','linux','kernel: mce: [Hardware Error]: CPU 3: Machine Check Exception: memory error, ECC corrected'],
+   ['Hardware','linux','kernel: nvme nvme0: I/O {n} QID 4 timeout, aborting controller reset'],
+   ['Hardware','windows','System 7 The device \\Device\\Harddisk1\\DR1 has a bad block.'],
+   ['Hardware','windows','System 41 The system has rebooted without cleanly shutting down first. Kernel-Power critical'],
+   ['Hardware','windows','System 11 The driver detected a controller error on \\Device\\Harddisk0\\DR0.'],
+   ['Network','linux','NetworkManager[{pid}]: <warn> device (eth0): link disconnected, carrier lost'],
+   ['Network','linux','kernel: eth0: NIC Link is Down'],
+   ['Network','linux','named[{pid}]: network unreachable resolving {host}.example.com: {ipint}#53'],
+   ['Network','linux','chronyd[{pid}]: Can\'t synchronise: no selectable sources, network is unreachable'],
+   ['Network','windows','System 4202 Network interface Ethernet disconnected, network link lost.'],
+   ['Network','windows','System 1014 Name resolution for {host}.example.com timed out after none of the configured DNS servers responded.'],
+   ['Network','windows','System 4199 The system detected an address conflict for IP address {ipint} on the network.'],
+   ['Network','app','haproxy[{pid}]: backend app_pool has no server available, all upstream hosts unreachable'],
+   ['Service','linux','systemd[1]: {svc}.service: Main process exited, code=exited, status=1/FAILURE'],
+   ['Service','linux','systemd[1]: {svc}.service: Failed with result \'exit-code\'.'],
+   ['Service','linux','systemd[1]: {svc}.service: Scheduled restart job, restart counter is at {n}.'],
+   ['Service','linux','apache2[{pid}]: AH00526: Syntax error on line {n} of /etc/apache2/sites-enabled/site.conf'],
+   ['Service','windows','System 7034 The {svc} service terminated unexpectedly. It has done this {n} time(s).'],
+   ['Service','windows','Application 1000 Faulting application name: {svc}.exe, exception code: 0xc0000005 application crash'],
+   ['Service','windows','System 7000 The {svc} service failed to start due to the following error: The service did not respond in a timely fashion.'],
+   ['Service','app','mysqld: [ERROR] Too many connections, service unable to accept new clients'],
+   ['Service','app','nginx: [error] upstream timed out (110: Connection timed out) while reading response header from upstream'],
+   ['Service','app','app: java.lang.NullPointerException at com.shop.OrderService.save(OrderService.java:{n}) exception unhandled'],
+   ['Performance','linux','kernel: Out of memory: Killed process {pid} ({svc}) total-vm:{n}kB, oom-kill'],
+   ['Performance','linux','kernel: CPU{n}: Core temperature above threshold, cpu clock throttled'],
+   ['Performance','linux','systemd-journald[{pid}]: Under memory pressure, flushing caches, high load average'],
+   ['Performance','linux','collectd[{pid}]: Filesystem /var is 96 percent full, low disk space'],
+   ['Performance','windows','System 2004 Windows successfully diagnosed a low virtual memory condition. Resource exhaustion detected.'],
+   ['Performance','windows','Application 1530 High CPU usage: {svc}.exe consumed excessive processor time, system slow'],
+   ['Performance','app','nginx: [warn] worker_connections are not enough, high load slow response {n} ms'],
+   ['Performance','app','mysqld: [Warning] Slow query detected, query_time: {n} seconds, lock wait']
+  ];
+  var USERS=['alice','bob','deploy','carol','svc_backup','dave','ops'], BAD=['admin','root','test','oracle','postgres','ubuntu','guest','administrator'];
+  var SVCS=['nginx','mysql','redis','postfix','tomcat','Spooler','W3SVC','MSSQLSERVER','docker','cron'];
+  var HOSTS={linux:['web01','web02','db01','app01'],windows:['WIN-DC01','WIN-FS02','WIN-APP03'],app:['web01','db01','lb01']};
+
+  function pick(r,a){ return a[Math.floor(r()*a.length)]; }
+  function fill(r,t){
+    return t.replace(/\{(\w+)\}/g,function(_,k){
+      switch(k){
+        case 'pid': return String(500+Math.floor(r()*30000));
+        case 'n': return String(1+Math.floor(r()*9000));
+        case 'port': return String(1024+Math.floor(r()*60000));
+        case 'dport': return String([22,23,3389,445,3306,5900][Math.floor(r()*6)]);
+        case 'user': return pick(r,USERS);
+        case 'baduser': return pick(r,BAD);
+        case 'svc': return pick(r,SVCS);
+        case 'host': return pick(r,['db','cache','mail','vpn']);
+        case 'ipint': return '10.0.'+Math.floor(r()*8)+'.'+(2+Math.floor(r()*240));
+        case 'ipext': return pick(r,['203.0.113.','198.51.100.','192.0.2.'])+(2+Math.floor(r()*240));
+      } return k; });
+  }
+  function two(n){ return (n<10?'0':'')+n; }
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function fmt(ms,src){ var d=new Date(ms);
+    if(src==='linux') return MON[d.getUTCMonth()]+' '+(d.getUTCDate()<10?' ':'')+d.getUTCDate()+' '+two(d.getUTCHours())+':'+two(d.getUTCMinutes())+':'+two(d.getUTCSeconds());
+    return d.getUTCFullYear()+'-'+two(d.getUTCMonth()+1)+'-'+two(d.getUTCDate())+'T'+two(d.getUTCHours())+':'+two(d.getUTCMinutes())+':'+two(d.getUTCSeconds())+'Z'; }
+  function render(ms,src,host,body){ return src==='linux' ? fmt(ms,'linux')+' '+host+' '+body : fmt(ms,'x')+' '+host+' '+body; }
+
+  var BY = {}; T.forEach(function(t,i){ var k=t[0]+'|'+t[1]; (BY[k]=BY[k]||[]).push(i); });
+  function tmplFor(r,cat,src){ var a=BY[cat+'|'+src]; if(!a) a=BY[cat+'|linux']; return T[pick(r,a)]; }
+
+  var START = Date.UTC(2026,11,8,0,0,0);
+  /* generate a log set: source = 'linux' | 'windows' | 'mixed'; labelled; incidents injected when inc=true */
+  function generate(seed, source, count, inc){
+    var r=rng(seed), out=[]; var srcs = source==='mixed'?['linux','windows','app']:(source==='windows'?['windows']:['linux','app']);
+    var mix={Normal:.62,Authentication:.1,Network:.05,Service:.08,Performance:.06,Hardware:.04,Security:.05};
+    function cat(){ var x=r(),a=0; for(var k in mix){ a+=mix[k]; if(x<a) return k; } return 'Normal'; }
+    for(var i=0;i<count;i++){
+      var ms=START+Math.floor(r()*12*3600*1000), s=pick(r,srcs), c=cat(); var t=tmplFor(r,c,s);
+      if(s==='linux'&&source==='windows') s='windows';
+      var host=pick(r,HOSTS[t[1]]); out.push({ms:ms,src:t[1],host:host,body:fill(r,t[2]),truth:t[0]});
+    }
+    if(inc){
+      function burst(ms0,spanMin,n,cat2,src2,hostName,body){ for(var k=0;k<n;k++){ out.push({ms:ms0+Math.floor(k*spanMin*60000/n+r()*20000),src:src2,host:hostName,body:fill(r,body),truth:cat2}); } }
+      var bf = srcs.indexOf('linux')>=0 ? 'sshd[{pid}]: Failed password for invalid user {baduser} from 203.0.113.77 port {port} ssh2' : null;
+      if(bf) burst(START+3.1*3600e3,6,14,'Security','linux','web01',bf);
+      if(srcs.indexOf('windows')>=0){ burst(START+7.4*3600e3,8,12,'Security','windows','WIN-DC01','Security 4625 An account failed to log on. Account Name: administrator Logon Type: 10 Source Network Address: 198.51.100.23 brute force'); out.push({ms:START+9.2*3600e3,src:'windows',host:'WIN-FS02',body:'Security 1102 The audit log was cleared. Subject Account Name: svc_backup',truth:'Security'}); burst(START+5.5*3600e3,3,5,'Service','windows','WIN-APP03','System 7034 The Spooler service terminated unexpectedly. It has done this {n} time(s).'); }
+      if(srcs.indexOf('linux')>=0){ burst(START+5.0*3600e3,4,6,'Hardware','linux','db01','kernel: blk_update_request: I/O error, dev sda, sector {n}'); out.push({ms:START+5.9*3600e3,src:'linux',host:'db01',body:'kernel: Out of memory: Killed process 8123 (mysqld) total-vm:9437184kB, oom-kill',truth:'Performance'}); burst(START+10.4*3600e3,5,7,'Service','linux','app01','systemd[1]: tomcat.service: Scheduled restart job, restart counter is at {n}.'); }
+    }
+    out.sort(function(a,b){return a.ms-b.ms;});
+    return out.map(function(o){ o.raw=render(o.ms,o.src,o.host,o.body); return o; });
+  }
+
+  /* ---------- parsing ---------- */
+  var RE_SYS=/^([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s+(\S+)\s+(.*)$/;
+  var RE_ISO=/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)Z?\s+(\S+)\s+(.*)$/;
+  var RE_IP=/\b(\d{1,3}(?:\.\d{1,3}){3})\b/g;
+  function parseLine(line, idx){
+    var m, o={idx:idx,raw:line,ms:null,host:'',proc:'',eid:'',channel:'',msg:line,src:'unknown',ip:null,user:null,format:'plain text'};
+    if((m=RE_ISO.exec(line))){ o.ms=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]); o.host=m[7]; var rest=m[8]; o.format='ISO timestamp';
+      var w=/^(Security|System|Application)\s+(\d{1,5})\s+(.*)$/.exec(rest);
+      if(w){ o.src='windows'; o.channel=w[1]; o.eid=w[2]; o.msg=w[3]; o.proc=w[1]; o.format='Windows event'; } else { var p=/^([A-Za-z0-9_\-\.]+)(?:\[\d+\])?:\s*(.*)$/.exec(rest); if(p){ o.proc=p[1]; o.msg=p[2]; } else o.msg=rest; o.src='app'; } }
+    else if((m=RE_SYS.exec(line))){ var mi=MON.indexOf(m[1]); o.ms=Date.UTC(2026,mi,+m[2],+m[3],+m[4],+m[5]); o.host=m[6]; o.format='syslog'; var rest2=m[7]; var p2=/^([A-Za-z0-9_\-\.\/\(\)]+?)(?:\[\d+\])?:\s*(.*)$/.exec(rest2); if(p2){ o.proc=p2[1]; o.msg=p2[2]; } else o.msg=rest2; o.src='linux'; }
+    var ips=line.match(RE_IP); if(ips){ var ext=ips.filter(function(x){ return !/^(10\.|192\.168\.|127\.)/.test(x); }); o.ip=(ext[0]||ips[0]); }
+    var um=/(?:for(?: invalid user)?|user|Account Name:|Invalid user)\s+([A-Za-z0-9_\.\-]+)/i.exec(o.msg); if(um) o.user=um[1];
+    return o;
+  }
+
+  /* ---------- NLP: normalise to template and tokens ---------- */
+  function template(msg){
+    return msg.replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g,'<ip>').replace(/0x[0-9a-fA-F]+/g,'<hex>').replace(/\b\d+(?:\.\d+)?\b/g,'<num>')
+      .replace(/(user|for|Name:)\s+(?!<)[A-Za-z0-9_\.\-]+/gi,function(x){ return x.split(/\s+/)[0]+' <user>'; });
+  }
+  var STOP={'the':1,'a':1,'an':1,'of':1,'to':1,'in':1,'on':1,'is':1,'at':1,'for':1,'from':1,'and':1};
+  function tokens(o){
+    var t=template(o.msg).toLowerCase().replace(/[^a-z0-9<>_ ]+/g,' ').split(/\s+/).filter(function(w){ return w && !STOP[w] && w.length>1; });
+    if(o.eid) t.push('eid_'+o.eid); if(o.proc) t.push('proc_'+String(o.proc).toLowerCase().replace(/[^a-z0-9]/g,''));
+    var b=[]; for(var i=0;i<t.length-1;i++) b.push(t[i]+'_'+t[i+1]); return t.concat(b);
+  }
+
+  /* ---------- Multinomial Naive Bayes ---------- */
+  function trainNB(rows){
+    var prior={}, cnt={}, tot={}, vocab={}, n=rows.length;
+    CATS.forEach(function(c){ prior[c]=0; cnt[c]={}; tot[c]=0; });
+    rows.forEach(function(o){ prior[o.truth]++; tokens(o).forEach(function(w){ cnt[o.truth][w]=(cnt[o.truth][w]||0)+1; tot[o.truth]++; vocab[w]=1; }); });
+    return {prior:prior,cnt:cnt,tot:tot,V:Object.keys(vocab).length,n:n};
+  }
+  function predict(m,o){
+    var tk=tokens(o), sc={}, max=-1e18;
+    CATS.forEach(function(c){ var s=Math.log((m.prior[c]+1)/(m.n+CATS.length)); tk.forEach(function(w){ s+=Math.log(((m.cnt[c][w]||0)+0.5)/(m.tot[c]+0.5*m.V)); }); sc[c]=s; if(s>max) max=s; });
+    var z=0; CATS.forEach(function(c){ sc[c]=Math.exp(sc[c]-max); z+=sc[c]; });
+    var best=null,bp=-1; CATS.forEach(function(c){ sc[c]/=z; if(sc[c]>bp){ bp=sc[c]; best=c; } });
+    return {cat:best,conf:bp,probs:sc};
+  }
+  function trainingSet(){ var a=generate(101,'mixed',2600,false); return a.map(function(x){ var p=parseLine(x.raw,0); p.truth=x.truth; return p; }); }
+  function testSet(){ var a=generate(777,'mixed',900,true); return a.map(function(x,i){ var p=parseLine(x.raw,i); p.truth=x.truth; return p; }); }
+  var MODEL=trainNB(trainingSet());
+
+  /* ---------- severity ---------- */
+  function severity(o,cat){
+    var s=o.msg.toLowerCase(), v=0;
+    if(/\b(emerg|critical|fatal|panic|oom-kill|killed process|malware|cleared|trojan|failing|bad block|machine check|union select|passwd)\b/.test(s)) v=3;
+    else if(/\b(error|fail|failed|failure|terminated|unreachable|denied|invalid|crash|timeout|timed out|lost|locked|exceeded|blocked|conflict|exhaust)/.test(s)) v=2;
+    else if(/\b(warn|warning|slow|high|low|throttled|retry|restart)/.test(s)) v=1;
+    if(cat==='Normal') v=0; return v;
+  }
+  var SEV=['Info','Notice','Warning','Critical'];
+
+  /* ---------- analysis ---------- */
+  function analyse(lines){
+    var rows=[]; lines.forEach(function(l,i){ l=String(l).replace(/[​﻿]/g,'').replace(/ /g,' ').replace(/\s+$/,''); if(!l.trim()) return; rows.push(parseLine(l,rows.length)); });
+    rows.forEach(function(o){ var p=predict(MODEL,o); o.cat=p.cat; o.conf=p.conf; o.probs=p.probs; o.tpl=template(o.msg); o.sev=severity(o,o.cat); });
+    var tc={}; rows.forEach(function(o){ tc[o.tpl]=(tc[o.tpl]||0)+1; });
+    var N=rows.length||1;
+    rows.forEach(function(o){ o.tcount=tc[o.tpl]; o.rarity=1+Math.log(N/o.tcount)/Math.log(N+1); });
+    /* bursts: same template+host within 10 minutes (sliding), counts */
+    var groups={}; rows.forEach(function(o){ if(o.cat==='Normal') return; var k=o.tpl+'|'+(o.src==='unknown'?'':o.host); (groups[k]=groups[k]||[]).push(o); });
+    var incidents=[];
+    Object.keys(groups).forEach(function(k){ var g=groups[k].filter(function(x){return x.ms!=null;}).sort(function(a,b){return a.ms-b.ms;}); if(g.length<4) return;
+      var i=0; while(i<g.length){ var j=i; while(j+1<g.length && g[j+1].ms-g[i].ms<=10*60000) j++; if(j-i+1>=4){ incidents.push({rows:g.slice(i,j+1),key:k}); i=j+1; } else i++; } });
+    /* brute force: failed logins by source IP in 10 minutes */
+    var byIp={}; rows.forEach(function(o){ if((o.cat==='Security'||o.cat==='Authentication') && o.ip && /fail|invalid|exceeded/i.test(o.msg) && o.ms!=null) (byIp[o.ip]=byIp[o.ip]||[]).push(o); });
+    var bfInc=[]; Object.keys(byIp).forEach(function(ip){ var g=byIp[ip].sort(function(a,b){return a.ms-b.ms;}); var i=0; while(i<g.length){ var j=i; while(j+1<g.length&&g[j+1].ms-g[i].ms<=10*60000) j++; if(j-i+1>=5){ bfInc.push({type:'Brute-force login attempts',ip:ip,rows:g.slice(i,j+1)}); i=j+1; } else i++; } });
+    var inBF={}; bfInc.forEach(function(b){ b.rows.forEach(function(o){ inBF[o.idx]=1; o.inc=true; }); });
+    var other=[]; incidents.forEach(function(inc){ var fresh=inc.rows.filter(function(o){ return !inBF[o.idx]; }); if(fresh.length>=4){ fresh.forEach(function(o){ o.burst=true; }); other.push({type:'Repeated '+CAT_LABEL[fresh[0].cat].toLowerCase()+' events',rows:fresh,host:fresh[0].host,tpl:fresh[0].tpl}); } });
+    var all=bfInc.concat(other);
+    all.forEach(function(inc){ inc.rows.forEach(function(o){ o.inc=true; }); var f=inc.rows[0], l=inc.rows[inc.rows.length-1]; inc.start=f.ms; inc.end=l.ms; inc.count=inc.rows.length; inc.host=inc.host||f.host; inc.cat=f.cat; inc.maxSev=Math.max.apply(null,inc.rows.map(function(o){return o.sev;})); inc.score=0; });
+    /* priority score */
+    rows.forEach(function(o){ var raw=CAT_W[o.cat]*(1+o.sev)*o.rarity + (o.inc?4:0) + (o.burst?2:0); o.rs=raw; });
+    var mx=Math.max.apply(null,rows.map(function(o){return o.rs;}).concat([1]));
+    rows.forEach(function(o){ o.score=Math.round(100*o.rs/mx); o.band=o.cat==='Normal'?'Low':(o.score>=70?'Critical':(o.score>=45?'High':(o.score>=20?'Medium':'Low'))); });
+    all.forEach(function(inc){ inc.score=Math.max.apply(null,inc.rows.map(function(o){return o.score;})); inc.band=inc.score>=70?'Critical':(inc.score>=45?'High':'Medium'); });
+    /* alerts */
+    var alerts=[]; all.forEach(function(inc){ alerts.push({ms:inc.start,band:inc.band,title:inc.type,detail:inc.count+' events'+(inc.ip?' from '+inc.ip:'')+' on '+inc.host+' within '+Math.max(1,Math.round((inc.end-inc.start)/60000))+' min',cat:inc.cat,score:inc.score,target:inc.rows[0].idx}); });
+    rows.forEach(function(o){ if(!o.inc && o.cat!=='Normal' && o.sev>=3) alerts.push({ms:o.ms,band:o.band,title:CAT_LABEL[o.cat]+' event',detail:o.msg.slice(0,110)+' ('+o.host+')',cat:o.cat,score:o.score,target:o.idx}); });
+    alerts.sort(function(a,b){ return b.score-a.score; });
+    return {rows:rows,incidents:all,alerts:alerts};
+  }
+  function evaluate(){
+    var te=testSet(), conf={}; CATS.forEach(function(a){ conf[a]={}; CATS.forEach(function(b){ conf[a][b]=0; }); }); var ok=0;
+    te.forEach(function(o){ var p=predict(MODEL,o).cat; conf[o.truth][p]++; if(p===o.truth) ok++; });
+    var per=CATS.map(function(c){ var tp=conf[c][c], fn=0, fp=0; CATS.forEach(function(d){ if(d!==c){ fn+=conf[c][d]; fp+=conf[d][c]; } }); var pr=tp/(tp+fp||1), rc=tp/(tp+fn||1); return {cat:c,support:tp+fn,precision:pr,recall:rc,f1:2*pr*rc/((pr+rc)||1)}; });
+    return {n:te.length,acc:ok/te.length,conf:conf,per:per,trainN:MODEL.n,vocab:MODEL.V};
+  }
+  return {CATS:CATS,CAT_LABEL:CAT_LABEL,CAT_COLOR:CAT_COLOR,CAT_W:CAT_W,generate:generate,parseLine:parseLine,template:template,tokens:tokens,analyse:analyse,evaluate:evaluate,predict:function(o){return predict(MODEL,o);},SEV:SEV,MODEL:MODEL,START:START};
+})();
+</script>
+<script>window.SITE={"pages": {"linux": {"id": "linux", "label": "Linux Logs", "title": "Linux Server Logs", "sub": "The text logs a Linux server writes about itself, its users and its hardware.", "intro": "Linux records almost everything in plain text files or in the systemd journal. These are the first logs the analyser reads because they show logins, service failures, kernel errors and resource problems.", "cards": [{"t": "Syslog &amp; messages", "d": "General system activity from every daemon on the server.", "c": {"meaning": "Syslog (/var/log/syslog or /var/log/messages) is the main stream of events from services, cron jobs and the system itself. Most day-to-day failures and restarts appear here first.", "how": ["Daemons send lines to the local syslog service.", "The service writes them with a timestamp, host and process name.", "Log rotation compresses old files.", "The collector ships new lines to the analyser."], "data": ["timestamp", "hostname", "process and pid", "facility", "message text"], "watch": ["Busy servers rotate files quickly, so missed collection can lose lines.", "Free-text messages differ between distributions."], "related": [{"page": "collect", "why": "Agents read these files and forward them."}, {"page": "parse", "why": "The syslog format is split into fields here."}]}}, {"t": "Authentication log", "d": "Logins, sudo use and failed password attempts.", "c": {"meaning": "The auth log (/var/log/auth.log or /var/log/secure) records every SSH login, sudo command and PAM decision. It is the main source for spotting brute-force attempts and misuse of privileges.", "how": ["sshd and sudo write one line per attempt.", "Failed and accepted logins are both logged with the source address.", "The analyser counts failures per address over a short window."], "data": ["source IP", "username", "method", "result", "TTY or port"], "watch": ["A single failed login is normal, so one line alone is low priority.", "Usernames in lines can be sensitive and need redaction in reports."], "related": [{"page": "classify", "why": "Failed logins are separated from real attacks."}, {"page": "privacy", "why": "Usernames and addresses are masked in shared reports."}]}}, {"t": "Kernel &amp; hardware log", "d": "Disk, memory and network driver messages from the kernel.", "c": {"meaning": "The kernel ring buffer (dmesg, kern.log) reports hardware faults such as I/O errors, memory errors and link changes. These lines often warn of failure before a service goes down.", "how": ["The kernel writes driver and hardware messages as they happen.", "Messages carry a log level from info to emergency.", "The analyser maps disk and memory errors to the hardware class."], "data": ["device name", "sector or address", "error type", "log level", "uptime offset"], "watch": ["Repeated I/O errors on one device usually mean a failing disk, not random noise.", "Timestamps are seconds since boot unless forwarded through syslog."], "related": [{"page": "classify", "why": "Hardware errors get their own class."}, {"page": "prio", "why": "Disk errors raise the risk score."}]}}, {"t": "Journald &amp; systemd", "d": "Service start, stop and crash records from systemd.", "c": {"meaning": "systemd keeps a structured journal of unit state changes. Restart loops, failed units and start-up timeouts are visible here with exact unit names.", "how": ["systemd records each unit state change.", "journalctl exports entries with fields such as unit and priority.", "Restart counters reveal crash loops."], "data": ["unit name", "exit code", "restart counter", "priority", "boot ID"], "watch": ["The journal may be volatile and lost on reboot unless persistence is enabled.", "A restart counter only matters when the events are close together."], "related": [{"page": "alerts", "why": "Crash loops raise an incident alert."}, {"page": "collect", "why": "journalctl output can be forwarded in JSON."}]}}], "icon": "log"}, "windows": {"id": "windows", "label": "Windows Logs", "title": "Windows Event Logs", "sub": "The event channels a Windows server uses for security, system and application events.", "intro": "Windows writes numbered events to named channels. Each event has an ID that already tells the analyser a lot, such as 4625 for a failed logon or 1102 for a cleared audit log.", "cards": [{"t": "Security log", "d": "Logons, privilege use and audit changes.", "c": {"meaning": "The Security channel holds logon successes and failures, account lockouts, privilege assignment and audit policy changes. It is the most important Windows source for incident detection.", "how": ["Windows audit policy decides which events are written.", "Each event has an ID, an account and a logon type.", "The analyser reads the ID as a strong feature."], "data": ["event ID", "account name", "logon type", "source address", "subject account"], "watch": ["Audit policy must be switched on, otherwise events are never created.", "Event 1102 (log cleared) should always be treated as high priority."], "related": [{"page": "classify", "why": "Event IDs are used as features."}, {"page": "alerts", "why": "Cleared logs trigger an alert."}]}}, {"t": "System log", "d": "Drivers, services, disks and reboots.", "c": {"meaning": "The System channel reports service state changes, disk and driver errors, network adapter changes and unexpected shutdowns such as Kernel-Power event 41.", "how": ["Windows components write events to the System channel.", "Service failures and crashes use well-known IDs.", "The analyser groups repeats of the same ID on one host."], "data": ["event ID", "source provider", "service name", "error code", "computer"], "watch": ["Unexpected shutdown events may be caused by power loss, not software.", "Message text is localised on non-English systems, so IDs are safer than text."], "related": [{"page": "parse", "why": "The channel and ID are extracted as fields."}, {"page": "prio", "why": "Repeated service crashes score higher."}]}}, {"t": "Application log", "d": "Events from installed software and scheduled jobs.", "c": {"meaning": "Applications such as backup tools, databases and antivirus programs write to the Application channel. It carries crashes, job results and malware detections.", "how": ["Applications call the Windows event API.", "Crash reports include faulting module and exception code.", "Antivirus detections include threat names and severity."], "data": ["provider", "event ID", "faulting module", "exception code", "threat name"], "watch": ["Every vendor uses its own event IDs and wording.", "Verbose applications can flood the channel."], "related": [{"page": "nlp", "why": "Free text in vendor events needs language processing."}, {"page": "classify", "why": "Crashes and malware map to different classes."}]}}, {"t": "PowerShell &amp; Sysmon", "d": "Detailed command and process activity.", "c": {"meaning": "Operational channels such as PowerShell and Sysmon record commands and process creation. They give the detail needed to understand what happened after a suspicious logon.", "how": ["PowerShell logging and Sysmon are enabled by policy.", "Process, parent and command line are recorded.", "The analyser flags encoded or unusual commands."], "data": ["process image", "parent process", "command line", "hash", "user"], "watch": ["Command lines can contain passwords and must be redacted.", "These channels are large and need filtering at the source."], "related": [{"page": "privacy", "why": "Command lines are scanned for secrets."}, {"page": "collect", "why": "Event forwarding filters volume."}]}}], "icon": "win"}, "apps": {"id": "apps", "label": "App &amp; Network Logs", "title": "Application &amp; Network Logs", "sub": "Web, database, firewall and container logs that sit beside the operating system logs.", "intro": "Many problems appear first in applications or at the network edge. These logs give the analyser the other half of the story: what users and clients were doing when the server complained.", "cards": [{"t": "Web server logs", "d": "Requests, status codes and errors from nginx or Apache.", "c": {"meaning": "Access and error logs show each request with its address, path and status. Patterns such as path traversal or SQL fragments in URLs point to attacks, and 5xx codes point to faults.", "how": ["The web server writes one line per request.", "Error logs record upstream failures and timeouts.", "The analyser reads status codes and suspicious strings."], "data": ["client IP", "request path", "status code", "bytes", "upstream error"], "watch": ["Normal traffic is the vast majority, so rare patterns matter most.", "Query strings may contain personal data."], "related": [{"page": "classify", "why": "Attack strings and server faults are separated."}, {"page": "prio", "why": "Rare request patterns score higher."}]}}, {"t": "Database logs", "d": "Connection limits, slow queries and crashes.", "c": {"meaning": "Database logs record start-up, failed logins, deadlocks and slow queries. They explain performance drops and outages that the operating system logs only hint at.", "how": ["The database writes error and slow query logs.", "Warnings carry query time or lock wait information.", "The analyser treats connection exhaustion as a service problem."], "data": ["error level", "query time", "connection count", "user", "database name"], "watch": ["Slow query logs can expose SQL text with sensitive values.", "Warnings can be frequent and low value on busy systems."], "related": [{"page": "classify", "why": "Slow queries map to performance, crashes to service."}, {"page": "privacy", "why": "SQL text is masked."}]}}, {"t": "Firewall &amp; proxy logs", "d": "Allowed and blocked connections at the edge.", "c": {"meaning": "Firewall and proxy logs show which addresses tried to reach which ports. Many blocks from one address on many ports is a typical scan.", "how": ["The firewall logs each blocked or allowed flow.", "The analyser counts blocks per source address.", "Repeated blocks form a possible scan incident."], "data": ["source IP", "destination port", "protocol", "action", "rule name"], "watch": ["Blocks are common on public servers, so thresholds need tuning.", "Logs can be very high volume."], "related": [{"page": "alerts", "why": "Scans create a grouped alert."}, {"page": "collect", "why": "Firewalls usually forward via syslog."}]}}, {"t": "Container logs", "d": "Output from Docker and Kubernetes workloads.", "c": {"meaning": "Containers write to standard output, which the runtime stores as JSON lines. Pod restarts and out-of-memory kills appear in orchestrator events.", "how": ["The runtime captures stdout and stderr.", "Labels identify the pod, namespace and node.", "The analyser joins app errors with restart events."], "data": ["pod name", "namespace", "container ID", "restart count", "exit reason"], "watch": ["Short-lived pods can disappear before logs are collected.", "Labels must be kept or the source host is lost."], "related": [{"page": "collect", "why": "A node agent ships container logs."}, {"page": "parse", "why": "JSON lines are parsed into fields."}]}}], "icon": "net"}, "collect": {"id": "collect", "label": "Collection", "title": "Collection &amp; Ingestion", "sub": "How logs leave the servers and reach the analyser reliably.", "intro": "Nothing can be analysed until the lines arrive complete and on time. Collection is designed to be light on the servers and safe when the network drops.", "cards": [{"t": "Agents &amp; shippers", "d": "Small programs that read log files and send lines onward.", "c": {"meaning": "An agent such as Filebeat, Fluent Bit or rsyslog tails log files and sends new lines to the analyser. It remembers its position so no line is sent twice.", "how": ["The agent watches configured files and channels.", "It stores the last read position on disk.", "New lines are sent over an encrypted connection."], "data": ["file path", "read offset", "host", "tags", "batch ID"], "watch": ["An agent that stops silently looks the same as a quiet server.", "Rotated files need the agent to follow the new name."], "related": [{"page": "linux", "why": "File sources on Linux."}, {"page": "windows", "why": "Event channels on Windows."}]}}, {"t": "Syslog &amp; Event Forwarding", "d": "Built-in ways to push logs to a central server.", "c": {"meaning": "Linux can forward syslog over TCP with TLS, and Windows Event Forwarding sends selected events to a collector. These need no extra software on the source.", "how": ["Sources are configured with the collector address.", "Events are filtered by ID at the source.", "The collector stores them in one stream."], "data": ["facility", "severity", "source host", "subscription", "event filter"], "watch": ["UDP syslog can lose lines under load.", "Forwarding subscriptions need correct permissions."], "related": [{"page": "windows", "why": "Which channels to forward."}, {"page": "parse", "why": "Forwarded formats differ."}]}}, {"t": "Buffering &amp; batching", "d": "Holding lines safely when the link or analyser is slow.", "c": {"meaning": "Buffers keep lines on disk when the analyser is unreachable and send them in batches when it returns. This avoids losing evidence during an outage.", "how": ["The agent writes lines to a local queue.", "It sends batches and waits for acknowledgement.", "Unacknowledged batches are retried."], "data": ["queue size", "batch size", "retry count", "oldest unsent time", "ack status"], "watch": ["A full queue forces a choice between dropping and blocking.", "Batching delays real-time alerts slightly."], "related": [{"page": "alerts", "why": "Late logs delay alerts."}, {"page": "reports", "why": "Reports should state any gaps."}]}}, {"t": "Time &amp; host normalisation", "d": "Putting every line on one clock and one naming scheme.", "c": {"meaning": "Different servers use different time zones and host names. Lines are converted to UTC and tagged with a stable host ID so events can be ordered across machines.", "how": ["Servers synchronise time with NTP.", "Timestamps are converted to UTC.", "Host names are mapped to asset records."], "data": ["original timestamp", "UTC timestamp", "time zone", "host ID", "clock offset"], "watch": ["A server with a wrong clock breaks the incident timeline.", "Syslog lines have no year, so it is inferred."], "related": [{"page": "parse", "why": "Timestamps are parsed here."}, {"page": "prio", "why": "Burst detection depends on correct time."}]}}], "icon": "in"}, "parse": {"id": "parse", "label": "Parsing", "title": "Parsing &amp; Normalisation", "sub": "Turning raw text lines into structured records.", "intro": "A parser recognises the line format, pulls out the fields and gives every source the same shape. Good parsing is what makes later machine learning reliable.", "cards": [{"t": "Format detection", "d": "Recognising syslog, Windows events, web logs or plain text.", "c": {"meaning": "The parser tries known patterns in order and chooses the one that fits. Lines that fit nothing are kept as plain text so nothing is dropped.", "how": ["Test the line against known formats.", "Select the first matching pattern.", "Fall back to plain text with the arrival time."], "data": ["format name", "pattern matched", "fallback flag", "line length", "source tag"], "watch": ["Two formats may look alike, so order matters.", "Multi-line messages such as stack traces need joining."], "related": [{"page": "linux", "why": "Syslog format."}, {"page": "windows", "why": "Windows event format."}]}}, {"t": "Field extraction", "d": "Pulling out time, host, process, event ID and message.", "c": {"meaning": "Regular expressions and field rules split a line into columns. The analyser also extracts the source IP address and user name where they appear.", "how": ["Capture groups name each field.", "Values are cleaned and typed.", "Missing fields stay empty rather than guessed."], "data": ["timestamp", "host", "process", "event ID", "source IP", "user"], "watch": ["A greedy pattern can swallow the next field.", "Anything unparsed should be counted, not ignored."], "related": [{"page": "nlp", "why": "The message field goes to text processing."}, {"page": "alerts", "why": "Source IP is used for grouping."}]}}, {"t": "Template mining", "d": "Grouping lines that differ only by numbers or names.", "c": {"meaning": "Many lines share a fixed sentence and change only a number, address or user. Replacing the variable parts gives a template that can be counted and compared.", "how": ["Mask numbers, addresses and hex values.", "Count lines per template.", "Treat rare templates as more interesting."], "data": ["template text", "template count", "first seen", "last seen", "example line"], "watch": ["Over-masking merges different problems into one template.", "New software versions create new templates."], "related": [{"page": "prio", "why": "Template rarity is part of the risk score."}, {"page": "nlp", "why": "Masking is the first text step."}]}}, {"t": "Enrichment", "d": "Adding context such as asset owner and address type.", "c": {"meaning": "Enrichment adds facts from other sources, for example whether an address is internal, which team owns a host and how critical that host is.", "how": ["Look up the host in the asset list.", "Classify the address as internal or external.", "Attach owner and criticality."], "data": ["asset owner", "criticality", "address type", "environment", "location"], "watch": ["Stale asset lists give wrong priorities.", "Lookups must be fast or they slow the pipeline."], "related": [{"page": "prio", "why": "Asset criticality can raise priority."}, {"page": "reports", "why": "Reports group findings by owner."}]}}], "icon": "parse"}, "nlp": {"id": "nlp", "label": "NLP Processing", "title": "NLP Processing", "sub": "Turning the message text into features a model can learn from.", "intro": "Log messages are short, technical sentences. Natural Language Processing cleans them and converts them to numbers so a classifier can compare them.", "cards": [{"t": "Tokenisation &amp; cleaning", "d": "Splitting a message into lower-case words.", "c": {"meaning": "The message is lower-cased, punctuation is removed and common filler words are dropped. Event IDs and process names are kept as extra tokens because they carry strong meaning.", "how": ["Lower-case and strip punctuation.", "Split into tokens.", "Remove filler words and keep IDs."], "data": ["tokens", "token count", "event ID token", "process token", "stop words removed"], "watch": ["Removing too much can erase meaning such as the word not.", "Technical words must stay intact."], "related": [{"page": "parse", "why": "Cleaned text comes from parsed fields."}]}}, {"t": "Template masking", "d": "Replacing variable values with placeholders.", "c": {"meaning": "Numbers, addresses and user names become placeholders such as &lt;ip&gt; and &lt;num&gt;. The model then learns the sentence, not the particular value.", "how": ["Detect addresses, numbers and hex values.", "Replace them with placeholders.", "Keep the placeholder as a token."], "data": ["masked message", "placeholder types", "value count", "original value", "template ID"], "watch": ["An address can itself be the clue, so counts per address are kept separately.", "Masking order matters."], "related": [{"page": "parse", "why": "Shares the template idea."}, {"page": "classify", "why": "Models train on masked text."}]}}, {"t": "Word &amp; n-gram features", "d": "Counting words and short word pairs.", "c": {"meaning": "Single words and neighbouring pairs (bigrams) are counted per message. Pairs such as failed_password or out_of_memory separate classes better than single words.", "how": ["Build the vocabulary from training lines.", "Count words and bigrams per message.", "Give the counts to the classifier."], "data": ["unigram counts", "bigram counts", "vocabulary size", "term weight", "feature ID"], "watch": ["Large vocabularies slow training.", "Rare words need smoothing."], "related": [{"page": "classify", "why": "Naive Bayes uses these counts."}, {"page": "model", "why": "The demo shows the strongest words per class."}]}}, {"t": "Embeddings (optional)", "d": "Dense vectors that capture meaning, not just words.", "c": {"meaning": "Sentence embeddings place similar messages close together even if the words differ. They can be added later to improve accuracy on unseen wording.", "how": ["Pass the masked message to an embedding model.", "Store the vector with the record.", "Use it for nearest-neighbour or classifier input."], "data": ["vector", "model name", "dimension", "similarity", "cluster ID"], "watch": ["Embedding models add cost and need testing on log text.", "Vectors are harder to explain than word counts."], "related": [{"page": "classify", "why": "Can replace or support the baseline."}, {"page": "eval", "why": "Must beat the baseline on test data."}]}}], "icon": "nlp"}, "classify": {"id": "classify", "label": "Classification", "title": "Machine Learning Classification", "sub": "Deciding what kind of event each line is.", "intro": "The classifier gives every line one of seven classes with a confidence value. A simple Naive Bayes model is the baseline in this demo, with stronger models and anomaly detection as planned upgrades.", "cards": [{"t": "Naive Bayes baseline", "d": "A fast, explainable model that works with small data.", "c": {"meaning": "Naive Bayes multiplies the probabilities of the words seen in each class and picks the most likely class. It trains in seconds, and its decisions can be explained by listing the words that mattered.", "how": ["Count words per class in labelled lines.", "Smooth the counts so unseen words do not break it.", "Score a new line against each class."], "data": ["class prior", "word likelihood", "vocabulary size", "class probability", "confidence"], "watch": ["It assumes words are independent, which is not true.", "It is only as good as the labelled examples."], "related": [{"page": "model", "why": "The demo trains and tests this model live."}, {"page": "nlp", "why": "Feeds it word and bigram counts."}]}}, {"t": "Supervised upgrades", "d": "Logistic regression, SVM or gradient boosting.", "c": {"meaning": "With more labelled data, stronger models can use features such as event ID, host type and time of day together. They usually beat the baseline but are harder to explain.", "how": ["Collect more labelled lines.", "Train and compare against the baseline.", "Keep the better model only if tests agree."], "data": ["feature matrix", "labels", "model version", "hyperparameters", "validation score"], "watch": ["A more complex model can overfit to one server.", "Labelling takes administrator time."], "related": [{"page": "eval", "why": "Comparison uses held-out data."}, {"page": "prio", "why": "Better classes give better priority."}]}}, {"t": "Anomaly detection", "d": "Finding lines or periods that are unusual.", "c": {"meaning": "Not every problem has a known class. Rare templates and sudden bursts are scored as unusual, which helps catch new failures. Isolation Forest is a planned model for this.", "how": ["Learn what normal volumes and templates look like.", "Score each line and time window.", "Flag scores far from normal."], "data": ["template frequency", "burst count", "window size", "anomaly score", "baseline period"], "watch": ["A new but harmless deployment looks anomalous.", "Baselines must be refreshed."], "related": [{"page": "prio", "why": "Rarity and bursts feed the risk score."}, {"page": "alerts", "why": "Unusual bursts create alerts."}]}}, {"t": "Confidence &amp; fallback rules", "d": "Handling lines the model is unsure about.", "c": {"meaning": "When confidence is low, simple rules based on event IDs and keywords decide, or the line is marked for review. Administrator corrections become new training examples.", "how": ["Check the model confidence.", "Apply keyword and ID rules below a threshold.", "Queue uncertain lines for review."], "data": ["confidence", "rule ID", "review flag", "corrected label", "reviewer"], "watch": ["Rules and the model can disagree.", "Review queues can grow if the threshold is too high."], "related": [{"page": "eval", "why": "Corrections improve the next test."}, {"page": "reports", "why": "Reports show unreviewed lines."}]}}], "icon": "ml"}, "prio": {"id": "prio", "label": "Prioritisation", "title": "Prioritisation", "sub": "Ranking events so administrators read the most important first.", "intro": "A server may write thousands of lines an hour. The risk score combines class, severity, rarity and bursts into one number from 0 to 100 and a band from Low to Critical.", "cards": [{"t": "Severity mapping", "d": "Reading how serious the wording is.", "c": {"meaning": "Words such as critical, panic, failed or warning set a severity level. Windows levels and Linux log levels are mapped onto the same four-step scale.", "how": ["Read the native level where present.", "Check message keywords.", "Take the higher of the two."], "data": ["native level", "keyword hit", "severity", "mapping rule", "host type"], "watch": ["Some applications log serious errors at info level.", "Words alone can mislead, such as the word error in a normal message."], "related": [{"page": "classify", "why": "Severity is separate from class."}, {"page": "parse", "why": "Native levels are extracted."}]}}, {"t": "Category weight", "d": "Some classes matter more than others.", "c": {"meaning": "A security incident outranks a slow query. Each class has a weight that multiplies the severity, and the weights can be tuned by the administrators.", "how": ["Assign a weight per class.", "Multiply by severity.", "Allow overrides per host group."], "data": ["class", "weight", "host group", "override", "effective weight"], "watch": ["Weights set once and never reviewed go stale.", "A low class on a critical host can still need attention."], "related": [{"page": "classify", "why": "Supplies the class."}, {"page": "reports", "why": "Reports list weights used."}]}}, {"t": "Rarity &amp; burst scoring", "d": "Rewarding rare lines and sudden repeats.", "c": {"meaning": "A message seen once in a day deserves more attention than one seen a thousand times. Many similar events in a few minutes also raise the score.", "how": ["Count each template across the period.", "Compute rarity from the count.", "Detect repeats within a ten minute window."], "data": ["template count", "rarity", "burst size", "window", "bonus points"], "watch": ["Rarity needs enough history to be meaningful.", "Chatty healthy services can look like bursts."], "related": [{"page": "parse", "why": "Templates come from parsing."}, {"page": "alerts", "why": "Bursts become incidents."}]}}, {"t": "Incident grouping", "d": "Combining related lines into one incident.", "c": {"meaning": "Fourteen failed logins from one address are one incident, not fourteen alerts. Lines are grouped by address, host and template within a short window.", "how": ["Group lines by key and time.", "Set a minimum size for an incident.", "Score the incident by its worst line."], "data": ["incident ID", "start", "end", "event count", "source IP"], "watch": ["Too large a window merges separate problems.", "Too small a window splits one problem into many."], "related": [{"page": "alerts", "why": "One alert per incident."}, {"page": "reports", "why": "Timeline lists incidents."}]}}], "icon": "prio"}, "alerts": {"id": "alerts", "label": "Alerts", "title": "Alerts", "sub": "Telling the right person at the right time.", "intro": "Alerts are raised for incidents and for single critical events. They are grouped and limited so administrators are not flooded.", "cards": [{"t": "Alert rules", "d": "Conditions that create an alert.", "c": {"meaning": "Rules such as five failed logins from one address in ten minutes, a cleared audit log or an out-of-memory kill create alerts. Each rule has a band and an owner.", "how": ["Define the condition and window.", "Evaluate new events against it.", "Create an alert with details and a link."], "data": ["rule name", "threshold", "window", "band", "owner team"], "watch": ["Thresholds copied from another site may not fit.", "Too many rules create noise."], "related": [{"page": "prio", "why": "Alerts use the risk bands."}, {"page": "analyzer", "why": "See alerts in the demo."}]}}, {"t": "Notification channels", "d": "Email, chat, ticket or pager.", "c": {"meaning": "Critical alerts can page the on-call person, while lower bands go to a ticket or a daily email. The channel depends on the band and the time of day.", "how": ["Map band to channel.", "Send with a short summary and link.", "Record delivery."], "data": ["channel", "recipient", "band", "sent at", "delivery status"], "watch": ["A channel that is down hides alerts.", "Messages must avoid secrets."], "related": [{"page": "reports", "why": "Lower bands go to reports."}]}}, {"t": "Deduplication &amp; suppression", "d": "Avoiding repeated alerts for the same problem.", "c": {"meaning": "Once an alert is open, repeats of the same incident are added to it instead of creating new alerts. Planned maintenance can suppress alerts for a set time.", "how": ["Build a key per incident.", "Attach repeats to the open alert.", "Apply maintenance windows."], "data": ["dedup key", "open alert ID", "repeat count", "suppressed until", "reason"], "watch": ["Suppression must expire or real faults are hidden.", "Keys that are too broad hide separate problems."], "related": [{"page": "prio", "why": "Incident grouping supplies the key."}]}}, {"t": "Escalation", "d": "Raising an alert that nobody has acknowledged.", "c": {"meaning": "If a critical alert is not acknowledged within a set time, it goes to the next person or team. Acknowledgement and resolution times are recorded.", "how": ["Start a timer on a critical alert.", "Notify the next level if not acknowledged.", "Record acknowledgement and resolution."], "data": ["acknowledged by", "ack time", "escalation level", "resolved at", "notes"], "watch": ["Escalation paths must be kept current.", "Out-of-hours cover needs testing."], "related": [{"page": "reports", "why": "Response times appear in reports."}]}}], "icon": "bell"}, "reports": {"id": "reports", "label": "Reports", "title": "Reports", "sub": "Summaries for administrators, managers and auditors.", "intro": "Reports turn the findings into something that can be read in minutes and kept as evidence. The demo generates a text report from the analysed logs.", "cards": [{"t": "Daily health summary", "d": "One page on how the servers behaved.", "c": {"meaning": "The summary shows lines analysed, counts by class and band, the main incidents and any gaps in collection. It is the first thing the morning shift reads.", "how": ["Count events by class and band.", "List incidents and top events.", "Note collection gaps."], "data": ["period", "line count", "band counts", "incident list", "gaps"], "watch": ["A summary that is too long is not read.", "Counts must match the data."], "related": [{"page": "prio", "why": "Bands come from the risk score."}, {"page": "analyzer", "why": "Generate a report in the demo."}]}}, {"t": "Incident timeline", "d": "What happened, in order.", "c": {"meaning": "The timeline orders the lines of one incident across hosts so the administrator can see cause and effect, such as failed logins followed by a successful one.", "how": ["Select the incident.", "Order its lines by UTC time.", "Add related lines from nearby hosts."], "data": ["start", "end", "hosts involved", "lines", "related events"], "watch": ["Clock errors reorder events.", "Timelines need the original lines for evidence."], "related": [{"page": "collect", "why": "Time normalisation underpins it."}]}}, {"t": "Top recurring issues", "d": "Problems that keep coming back.", "c": {"meaning": "Counting templates over weeks shows the issues that repeat, such as one service restarting nightly. These are good candidates for permanent fixes.", "how": ["Count templates per week.", "Rank by count and hosts affected.", "Link to the owner."], "data": ["template", "weekly count", "hosts affected", "first seen", "owner"], "watch": ["Noise can dominate the ranking.", "Fixed issues must be cleared from the list."], "related": [{"page": "parse", "why": "Template counts come from parsing."}]}}, {"t": "Compliance evidence", "d": "Proof that logs are reviewed.", "c": {"meaning": "Auditors ask for proof that security events are monitored. Reports with dates, reviewers and actions taken provide it.", "how": ["Store each report with a date.", "Record review and action.", "Keep for the retention period."], "data": ["report ID", "reviewer", "review date", "actions", "retention until"], "watch": ["Reports must be tamper-evident.", "Retention rules differ by regulation."], "related": [{"page": "privacy", "why": "Retention and integrity controls."}]}}], "icon": "doc"}, "eval": {"id": "eval", "label": "Model Evaluation", "title": "Model Evaluation", "sub": "Measuring how often the classifier is right.", "intro": "A classifier must be tested on lines it has never seen. The demo trains on one generated set and tests on another, then shows the results honestly.", "cards": [{"t": "Labelled dataset", "d": "Lines with a known correct class.", "c": {"meaning": "Evaluation needs lines that an administrator has labelled. The demo uses generated lines, so accuracy is higher than real logs would give. Real labelled data is the main thing still to collect.", "how": ["Sample real lines from each source.", "Have two people label them.", "Resolve disagreements."], "data": ["line", "label", "labeller", "source", "date"], "watch": ["Generated data is cleaner than real data.", "Labels reflect the labeller and may be inconsistent."], "related": [{"page": "model", "why": "The demo shows its test results."}]}}, {"t": "Precision &amp; recall", "d": "How many alerts are right and how many are caught.", "c": {"meaning": "Precision is the share of lines labelled as a class that really are that class. Recall is the share of that class that was found. Both matter for security.", "how": ["Count true positives, false positives and misses.", "Compute precision and recall per class.", "Combine in an F1 score."], "data": ["true positives", "false positives", "false negatives", "precision", "recall"], "watch": ["Accuracy alone hides poor results on rare classes.", "Security recall matters more than overall accuracy."], "related": [{"page": "model", "why": "See per-class values."}, {"page": "classify", "why": "Which model to improve."}]}}, {"t": "Confusion matrix", "d": "Which classes get mixed up.", "c": {"meaning": "The matrix shows how many lines of each true class were predicted as each class. It shows, for example, failed logins being confused with security incidents.", "how": ["Predict the test set.", "Count true versus predicted classes.", "Read off the largest off-diagonal cells."], "data": ["true class", "predicted class", "count", "row total", "error cell"], "watch": ["Similar classes will always overlap somewhat.", "Small test sets give unstable cells."], "related": [{"page": "model", "why": "The demo draws the matrix."}]}}, {"t": "Drift &amp; retraining", "d": "Keeping accuracy as software changes.", "c": {"meaning": "New software versions change message wording. The system tracks the share of low-confidence lines and retrains when it rises.", "how": ["Track average confidence weekly.", "Review low-confidence lines.", "Retrain with corrected labels."], "data": ["average confidence", "unknown template share", "model version", "retrain date", "test score"], "watch": ["Retraining without testing can make results worse.", "Drift is gradual and easy to miss."], "related": [{"page": "classify", "why": "Corrections come from the review queue."}]}}], "icon": "shield"}, "privacy": {"id": "privacy", "label": "Privacy & Access", "title": "Privacy &amp; Access Control", "sub": "Protecting the logs, which contain names and addresses.", "intro": "Logs hold user names, addresses and sometimes secrets. The analyser limits who can read them, masks sensitive values and keeps its own audit trail.", "cards": [{"t": "Sensitive data redaction", "d": "Masking secrets before sharing or storing.", "c": {"meaning": "Passwords, tokens, personal data and parts of addresses are masked in reports and examples. The demo shows the last part of each address replaced.", "how": ["Detect patterns such as keys and addresses.", "Replace with masked values.", "Keep the original only where required."], "data": ["pattern", "masked value", "field", "rule", "exception"], "watch": ["Over-masking hides the clue that identified the attack.", "New secret formats need new rules."], "related": [{"page": "reports", "why": "Reports use masked text."}, {"page": "windows", "why": "Command lines hold secrets."}]}}, {"t": "Role-based access", "d": "Different people see different data.", "c": {"meaning": "Administrators see their own servers, auditors see reports and security staff see everything. Access is granted by role, not by person.", "how": ["Define roles.", "Map users to roles.", "Review access regularly."], "data": ["role", "permission", "user", "scope", "granted by"], "watch": ["Shared accounts break accountability.", "Leavers must lose access quickly."], "related": [{"page": "reports", "why": "Auditors read reports only."}]}}, {"t": "Retention &amp; integrity", "d": "Keeping logs long enough and unaltered.", "c": {"meaning": "Logs are kept for a set time and protected from change by write-once storage or hashing. This keeps them usable as evidence.", "how": ["Set a retention period per source.", "Hash or sign stored files.", "Delete after the period."], "data": ["retention days", "hash", "storage class", "deleted on", "legal hold"], "watch": ["Short retention loses evidence.", "Long retention increases privacy risk."], "related": [{"page": "reports", "why": "Evidence reports rely on it."}]}}, {"t": "Audit of the analyser", "d": "Recording what the analyser itself does.", "c": {"meaning": "Changes to rules, thresholds and models are logged, so it is clear who changed what and when. The analyser is itself a server that must be monitored.", "how": ["Log configuration changes.", "Record model versions.", "Review the audit log."], "data": ["change", "user", "time", "old value", "new value"], "watch": ["An unmonitored analyser is a single point of failure.", "Rule changes can hide attacks."], "related": [{"page": "alerts", "why": "Rule edits are audited."}]}}], "icon": "lock"}, "benefits": {"id": "benefits", "label": "Benefits", "title": "Benefits for System Administration", "sub": "What the system is meant to improve for the people running the servers.", "intro": "These are goals of the design. The demo shows the mechanics on generated data, and real gains need testing on real servers.", "cards": [{"t": "Faster triage", "d": "Starting with the most important line.", "c": {"meaning": "Administrators open a ranked list instead of searching files. The first screen already shows the incidents and the lines that need action.", "how": ["Rank by risk score.", "Group related lines.", "Show the suggested action."], "data": ["time to first look", "ranked list", "incident", "action", "owner"], "watch": ["Speed claims need measuring on real servers.", "Ranking errors can bury a real issue."], "related": [{"page": "prio", "why": "The ranking method."}, {"page": "analyzer", "why": "Try it in the demo."}]}}, {"t": "Fewer missed incidents", "d": "Catching problems that nobody was reading for.", "c": {"meaning": "The system reads every line, including at night. Slow attacks and quiet hardware warnings are found because they are counted, not noticed by chance.", "how": ["Analyse all lines continuously.", "Group repeats over time.", "Alert on thresholds."], "data": ["lines analysed", "incidents found", "missed events", "review rate", "coverage"], "watch": ["Detection depends on the quality of the rules and model.", "Unmonitored hosts remain blind spots."], "related": [{"page": "alerts", "why": "How alerts are raised."}]}}, {"t": "Higher reliability", "d": "Fixing faults before they become outages.", "c": {"meaning": "Disk errors, restart loops and memory pressure are visible earlier, so repairs can be planned. This reduces unplanned downtime.", "how": ["Spot early warnings.", "Plan repair or replacement.", "Confirm the fix in later logs."], "data": ["warning type", "host", "first seen", "fix date", "recurrence"], "watch": ["Not every warning leads to a failure.", "Fix tracking needs discipline."], "related": [{"page": "reports", "why": "Recurring issues list."}]}}, {"t": "Shared knowledge", "d": "Capturing what the experienced admin knows.", "c": {"meaning": "Corrections and actions are stored with the pattern, so a new administrator sees how earlier incidents were handled.", "how": ["Record the action taken.", "Link it to the template.", "Show it next time."], "data": ["template", "action", "author", "date", "outcome"], "watch": ["Notes must be kept up to date.", "Wrong advice spreads as easily as right advice."], "related": [{"page": "classify", "why": "Corrections feed training."}]}}, {"t": "Lower alert noise", "d": "Fewer, better alerts.", "c": {"meaning": "Grouping and deduplication turn hundreds of lines into a short list. The demo reports how many lines became how many alerts.", "how": ["Group lines into incidents.", "Deduplicate alerts.", "Tune thresholds from feedback."], "data": ["lines in", "alerts out", "duplicates removed", "suppressed", "feedback"], "watch": ["Too much suppression hides problems.", "Tuning is ongoing work."], "related": [{"page": "alerts", "why": "Deduplication rules."}]}}], "icon": "star"}}, "groups": [["Overview", ["home"]], ["Log Sources", ["linux", "windows", "apps"]], ["Analysis Pipeline", ["collect", "parse", "nlp", "classify", "prio"]], ["Reports & Alerts", ["alerts", "reports"]], ["Quality & Security", ["eval", "privacy"]], ["Benefits", ["benefits"]], ["Live Demo (Sample Data)", ["analyzer", "rawlogs", "model"]]], "icons": {"log": "<path d=\"M6 3h9l4 4v14H6V3Z\"/><path d=\"M14 3v5h5\"/><path d=\"M9 12h7M9 16h7\"/>", "win": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 21h8\"/>", "net": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18\"/>", "in": "<path d=\"M12 3v12\"/><path d=\"M7 11l5 5 5-5\"/><path d=\"M4 20h16\"/>", "parse": "<path d=\"M8 6l-5 6 5 6M16 6l5 6-5 6\"/>", "nlp": "<path d=\"M4 5h16v10H9l-5 4V5Z\"/>", "ml": "<circle cx=\"6\" cy=\"6\" r=\"2\"/><circle cx=\"18\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/><path d=\"M7.5 7.5l3.5 9M16.5 7.5L13 16.5M8 6h8\"/>", "prio": "<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>", "bell": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z\"/><path d=\"M10 21h4\"/>", "doc": "<path d=\"M6 3h9l4 4v14H6V3Z\"/><path d=\"M9 13h7M9 17h5\"/>", "shield": "<path d=\"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z\"/><path d=\"M9 12l2 2 4-4\"/>", "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>", "star": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z\"/>", "play": "<path d=\"M5 4l14 8-14 8V4Z\"/>"}};</script>
+<script>(function(){
+  var PAGES=window.SITE.pages, GROUPS=window.SITE.groups, ICONS=window.SITE.icons, ORDER=[], LABEL={}, GRP={};
+  GROUPS.forEach(function(g,gi){ g[1].forEach(function(id){ ORDER.push(id); GRP[id]=gi; }); });
+  var DEMO=['analyzer','rawlogs','model'];
+  var TITLES={home:'Overview',analyzer:'Log Analyzer',rawlogs:'Sample Logs',model:'Model & Accuracy'};
+  ORDER.forEach(function(id){ LABEL[id]= PAGES[id]?PAGES[id].label:TITLES[id]; });
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function dec(s){ var t=document.createElement('textarea'); t.innerHTML=s; return t.value; }
+  function slug(t){ return dec(t).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+  function svg(p,c){ return '<svg viewBox="0 0 24 24" fill="none" stroke="'+(c||'#2f6fed')+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; }
+  function $(s,r){ return (r||document).querySelector(s); }
+  var main=$('#main'), side=$('#navlist'), mTitle=$('#mTitle'), last=null;
+  function two(n){return (n<10?'0':'')+n;}
+  function fdt(ms){ if(ms==null) return 'unknown'; var d=new Date(ms); return two(d.getUTCDate())+'/'+two(d.getUTCMonth()+1)+' '+two(d.getUTCHours())+':'+two(d.getUTCMinutes())+':'+two(d.getUTCSeconds()); }
+  var tid=0;
+  function table(cols,rows,o){ o=o||{}; var id='t'+(++tid), h='';
+    if(rows.length>6 && o.filter!==false) h+='<label class="tfil"><span>Filter rows</span><input type="search" class="tbl-filter" data-t="'+id+'" placeholder="Type to filter" aria-label="Filter rows"></label>';
+    h+='<div class="tscroll"><table class="dt" id="'+id+'"><thead><tr>'+cols.map(function(c){return '<th scope="col">'+esc(c)+'</th>';}).join('')+'</tr></thead><tbody>';
+    rows.forEach(function(r){ h+='<tr>'+r.map(function(c){ return (c&&c.h!=null)?'<td>'+c.h+'</td>':'<td>'+esc(c)+'</td>'; }).join('')+'</tr>'; });
+    return h+'</tbody></table></div><div class="tcount" data-for="'+id+'">'+rows.length+' rows</div>'; }
+  document.addEventListener('input',function(e){ var t=e.target; if(!t.classList||!t.classList.contains('tbl-filter')) return; var tb=document.getElementById(t.dataset.t), q=t.value.toLowerCase(), n=0, rs=tb.tBodies[0].rows; for(var i=0;i<rs.length;i++){ var s=rs[i].textContent.toLowerCase().indexOf(q)>=0; rs[i].hidden=!s; if(s)n++; } var c=document.querySelector('.tcount[data-for="'+t.dataset.t+'"]'); if(c) c.textContent=n+' of '+rs.length+' rows'; });
+  function hbar(items,label){ var max=Math.max.apply(null,items.map(function(i){return i.v;}).concat([1])),W=640,rh=30,L=170,h=items.length*rh+8; var s='<svg class="chart" viewBox="0 0 '+W+' '+h+'" role="img" aria-label="'+esc(label)+'">'; items.forEach(function(it,i){ var y=i*rh+4,w=Math.max(2,(W-L-60)*it.v/max); s+='<text x="'+(L-8)+'" y="'+(y+18)+'" text-anchor="end" class="ct">'+esc(it.l)+'</text><rect x="'+L+'" y="'+(y+4)+'" width="'+w+'" height="18" rx="4" fill="'+(it.c||'#2f6fed')+'"><title>'+esc(it.l)+': '+it.v+'</title></rect><text x="'+(L+w+8)+'" y="'+(y+18)+'" class="ct b">'+it.v+'</text>'; }); return s+'</svg>'; }
+
+  /* ---------- shared sample analysis ---------- */
+  var SAMPLE=null; function sample(){ if(!SAMPLE){ var g=LA.generate(2026,'mixed',420,true); SAMPLE={gen:g,res:LA.analyse(g.map(function(x){return x.raw;}))}; } return SAMPLE; }
+  function bdg(b){ return '<span class="bdg band-'+b+'">'+b+'</span>'; }
+  function catb(c){ return '<span class="bdg" style="background:'+LA.CAT_COLOR[c]+'">'+esc(LA.CAT_LABEL[c])+'</span>'; }
+  function redact(s){ return s.replace(/\b(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}\b/g,'$1.***').replace(/(user|for|Name:)\s+(?!<)([A-Za-z0-9_\.\-]+)/gi,function(m,a){ return a+' ****'; }); }
+  function top(n,f){ var r=sample().res.rows.filter(f||function(){return true;}); return r.slice(0,n); }
+  var SAMPLES={
+    linux:function(){ return {t:'Sample Linux lines with what the analyser decided', c:['Time','Host','Line','Class','Priority'], r:top(16,function(o){return o.src==='linux';}).map(function(o){return [fdt(o.ms),o.host,o.raw,{h:catb(o.cat)},{h:bdg(o.band)}];})}; },
+    windows:function(){ return {t:'Sample Windows events with what the analyser decided', c:['Time','Host','Event ID','Message','Class','Priority'], r:top(16,function(o){return o.src==='windows';}).map(function(o){return [fdt(o.ms),o.host,o.eid,o.msg,{h:catb(o.cat)},{h:bdg(o.band)}];})}; },
+    apps:function(){ return {t:'Sample application and network lines', c:['Time','Host','Line','Class','Priority'], r:top(14,function(o){return o.src==='app';}).map(function(o){return [fdt(o.ms),o.host,o.raw,{h:catb(o.cat)},{h:bdg(o.band)}];})}; },
+    collect:function(){ return {t:'Lines as received by the collector', c:['Received from','Format detected','Timestamp (UTC)','Raw line'], r:top(16).map(function(o){return [o.host,o.format,fdt(o.ms),o.raw];})}; },
+    parse:function(){ return {t:'Raw lines turned into fields', c:['Time','Host','Process','Event ID','Source IP','User','Message'], r:top(16,function(o){return o.cat!=='Normal'||o.idx%9===0;}).map(function(o){return [fdt(o.ms),o.host,o.proc,o.eid||'',o.ip||'',o.user||'',o.msg];})}; },
+    nlp:function(){ return {t:'Messages, their templates and the first tokens', c:['Message','Template','First tokens'], r:top(14,function(o){return o.cat!=='Normal';}).map(function(o){return [o.msg,o.tpl,LA.tokens(o).slice(0,8).join(' ')];})}; },
+    classify:function(){ var res=sample().res.rows, gen=sample().gen; var rows=[]; res.forEach(function(o,i){ var tr=gen[i]&&gen[i].raw===o.raw?gen[i].truth:null; if(tr && rows.length<16 && (o.cat!=='Normal'||rows.length<3||o.idx%40===0)) rows.push([o.msg,{h:catb(o.cat)},Math.round(o.conf*100)+' percent',tr?{h:'<span style="'+(tr===o.cat?'':'color:#c0392b;font-weight:700')+'">'+esc(LA.CAT_LABEL[tr])+'</span>'}:'']); }); return {t:'Predicted class, confidence and the label the generator wrote', c:['Message','Predicted','Confidence','Generated label'], r:rows}; },
+    prio:function(){ var r=sample().res.rows.slice().sort(function(a,b){return b.score-a.score;}).slice(0,14); return {t:'Highest risk scores in the sample', c:['Time','Host','Message','Class','Severity','Rarity','Score','Band'], r:r.map(function(o){return [fdt(o.ms),o.host,o.msg.slice(0,80),{h:catb(o.cat)},LA.SEV[o.sev],o.rarity.toFixed(2),o.score,{h:bdg(o.band)}];})}; },
+    alerts:function(){ return {t:'Alerts generated from the sample', c:['Time','Band','Alert','Detail','Score'], r:sample().res.alerts.slice(0,14).map(function(a){return [fdt(a.ms),{h:bdg(a.band)},a.title,a.detail,a.score];})}; },
+    reports:function(){ return {t:'Report generated from the sample (first lines)', pre:report(sample().res,'Sample data').split('\n').slice(0,26).join('\n')}; },
+    eval:function(){ var e=LA.evaluate(); return {t:'Per-class results on the held-out test set (generated data)', c:['Class','Lines','Precision','Recall','F1'], r:e.per.map(function(p){return [LA.CAT_LABEL[p.cat],p.support,p.precision.toFixed(2),p.recall.toFixed(2),p.f1.toFixed(2)];})}; },
+    privacy:function(){ return {t:'Lines before and after redaction', c:['Original','Redacted'], r:top(10,function(o){return /\d+\.\d+\.\d+\.\d+/.test(o.raw)||o.user;}).map(function(o){return [o.raw,redact(o.raw)];})}; },
+    benefits:function(){ var r=sample().res; var nn=r.rows.filter(function(o){return o.cat!=='Normal';}).length; return {t:'From lines to alerts in the sample', c:['Measure','Value'], r:[['Lines analysed',r.rows.length],['Lines that are not normal activity',nn],['Incidents found',r.incidents.length],['Alerts to read',r.alerts.length],['Critical lines',r.rows.filter(function(o){return o.band==='Critical';}).length]]}; }
+  };
+  function sampleSection(id,detail){ var f=SAMPLES[id]; if(!f) return ''; var s=f(); var h='<section style="padding-top:0"><div class="wrap"><h2>'+(detail?'Sample log data behind this':'Sample log data')+'</h2><p class="section-sub" style="margin-bottom:14px">'+esc(s.t)+'. Generated sample data, analysed live in your browser by the same code as the demo.</p>';
+    h+=s.pre?'<pre class="jsonp">'+esc(s.pre)+'</pre>':table(s.c,s.r);
+    h+='<div class="livelinks"><span>See it live:</span><button type="button" data-go="analyzer">Log Analyzer</button><button type="button" data-go="rawlogs">Sample logs</button><button type="button" data-go="model">Model &amp; accuracy</button></div></div></section>'; return h; }
+
+  /* ---------- report ---------- */
+  function action(inc){ var s=(inc.rows[0].msg||'').toLowerCase();
+    if(/failed|invalid|logon/.test(s) && inc.type.indexOf('Brute')===0) return 'Block the source address at the firewall, enforce account lockout or MFA, and check for any successful login from the same address.';
+    if(inc.cat==='Hardware') return 'Run a SMART or hardware check, confirm backups are current and plan a disk replacement.';
+    if(inc.cat==='Service') return 'Check the service log and recent changes, then fix the cause of the restarts before they escalate.';
+    return 'Review the lines and the affected host.'; }
+  function report(res,title){ var R=res.rows, n=R.length, nn=R.filter(function(o){return o.cat!=='Normal';}).length, ts=R.map(function(o){return o.ms;}).filter(function(x){return x!=null;}); var from=ts.length?fdt(Math.min.apply(null,ts)):'unknown', to=ts.length?fdt(Math.max.apply(null,ts)):'unknown';
+    var L=['AI LOG ANALYSIS REPORT','Source: '+title,'Period (UTC): '+from+' to '+to,'','SUMMARY','Lines analysed: '+n,'Not normal activity: '+nn,'Incidents: '+res.incidents.length+'   Alerts: '+res.alerts.length,'Bands: Critical '+R.filter(function(o){return o.band==='Critical';}).length+', High '+R.filter(function(o){return o.band==='High';}).length+', Medium '+R.filter(function(o){return o.band==='Medium';}).length+', Low '+R.filter(function(o){return o.band==='Low';}).length,'','BY CLASS'];
+    LA.CATS.forEach(function(c){ L.push('  '+LA.CAT_LABEL[c]+': '+R.filter(function(o){return o.cat===c;}).length); }); L.push('','INCIDENTS');
+    if(!res.incidents.length) L.push('  None found.'); res.incidents.slice().sort(function(a,b){return b.score-a.score;}).forEach(function(inc,i){ L.push('  '+(i+1)+'. ['+inc.band+'] '+inc.type+', '+inc.count+' events'+(inc.ip?' from '+inc.ip:'')+' on '+inc.host+', '+fdt(inc.start)+' to '+fdt(inc.end)); L.push('     Suggested action: '+action(inc)); });
+    L.push('','TOP EVENTS BY RISK SCORE'); R.slice().sort(function(a,b){return b.score-a.score;}).slice(0,10).forEach(function(o,i){ L.push('  '+(i+1)+'. ['+o.band+' '+o.score+'] '+fdt(o.ms)+' '+o.host+' '+LA.CAT_LABEL[o.cat]+': '+o.msg.slice(0,90)); });
+    L.push('','Note: classes come from a Naive Bayes model trained on generated sample data. Review before acting.'); return L.join('\n'); }
+
+  /* ---------- pages ---------- */
+  var VIEW_ICON=function(p){ return '<div class="hero"><div class="wrap"><div class="icon-badge">'+svg(p,'#fff')+'</div>'; };
+  function renderHome(){
+    var stages=[['linux','Collect logs','Linux, Windows, application and network logs'],['parse','Parse','Split lines into fields and templates'],['nlp','Understand text','Clean and convert messages to features'],['classify','Classify','Security, hardware, network, service and more'],['prio','Prioritise','Risk score from class, severity, rarity and bursts'],['alerts','Alert and report','Incidents, alerts and daily reports']];
+    var h=VIEW_ICON(ICONS.log)+'<div class="eyebrow">Project</div><h1>AI-Based Log Analysis for System Administration</h1><p>An AI-powered system that reads Linux and Windows server logs, finds errors, security incidents and abnormal activity, and tells administrators what to fix first.</p></div></div>';
+    h+='<section><div class="wrap"><h2>Abstract</h2><p class="section-sub">This project develops an AI-powered log analysis system that automatically examines Linux and Windows server logs to identify errors, security incidents, and abnormal activities. Natural Language Processing (NLP) and machine learning techniques classify log entries into different categories and prioritize critical events. The system generates reports and alerts, enabling system administrators to resolve issues quickly and improve server reliability.</p>';
+    h+='<h2 style="margin-top:34px">How it works</h2><p class="section-sub" style="margin-bottom:18px">Select a stage to read about it.</p><div class="stages2">'+stages.map(function(s,i){ return '<button type="button" class="st2" data-go="'+s[0]+'"><span class="n">'+(i+1)+'</span><b>'+esc(s[1])+'</b><small>'+esc(s[2])+'</small></button>'; }).join('')+'</div>';
+    h+='<div class="callout" style="margin-top:34px"><div class="row" style="align-items:center"><div><b>Try it now.</b> The Live Demo group analyses generated sample logs in your browser: classification, risk scores, incidents, alerts and a report.</div><button type="button" class="btn" data-go="analyzer">Open the Log Analyzer</button></div></div></div></section>';
+    h+='<section style="padding-top:0"><div class="wrap"><h2>What it aims to do</h2><div class="qgrid">'+[['Find problems','Errors, failures and hardware warnings across many servers.'],['Spot attacks','Brute-force logins, scans and cleared audit logs.'],['Rank by importance','A risk score from 0 to 100 so the worst lines come first.'],['Report clearly','Alerts for incidents and readable reports for managers and auditors.']].map(function(x){return '<div class="q"><b>&#10003;</b><span><strong>'+esc(x[0])+'.</strong> '+esc(x[1])+'</span></div>';}).join('')+'</div><p class="note" style="margin-top:18px">All data in the demo is generated sample data. Accuracy figures come from generated test lines and are not a claim about real servers.</p></div></section>';
+    return h; }
+  function renderPage(id){
+    var p=PAGES[id]; var h=VIEW_ICON(ICONS[p.icon])+'<div class="eyebrow">'+esc(GROUPS[GRP[id]][0])+'</div><h1>'+p.title+'</h1><p>'+p.sub+'</p></div></div>';
+    h+='<section><div class="wrap"><h2>What it is</h2><p class="section-sub">'+p.intro+'</p><div class="grid">'+p.cards.map(function(c){ return '<div class="card" role="link" tabindex="0" data-page="'+id+'" data-slug="'+slug(c.t)+'" aria-label="'+esc(dec(c.t))+': view details"><div class="icon">'+svg(ICONS[p.icon])+'</div><h3>'+c.t+'</h3><p>'+c.d+'</p><span class="more">View details &rarr;</span></div>'; }).join('')+'</div></div></section>';
+    h+=sampleSection(id,false); return h; }
+  function renderDetail(id,sl){
+    var p=PAGES[id], card=p.cards.filter(function(c){return slug(c.t)===sl;})[0], c=card.c, k=p.cards.indexOf(card);
+    var h=VIEW_ICON(ICONS[p.icon])+'<div class="eyebrow">'+esc(GROUPS[GRP[id]][0])+' &middot; '+dec(p.label)+'</div><h1>'+card.t+'</h1><p>'+card.d+'</p></div></div>';
+    h+='<section><div class="wrap"><div class="crumbs"><button type="button" data-go="'+id+'">&larr; '+dec(p.label)+'</button><span>/</span><span>'+dec(card.t)+'</span></div><h2>What it is</h2><p class="section-sub">'+c.meaning+'</p><h2 style="margin-top:34px">How it works</h2><div class="flow-list" style="margin-top:14px">'+c.how.map(function(x){return '<div class="flow-item"><span class="dot"></span><div class="txt"><strong>'+esc(x)+'</strong></div></div>';}).join('')+'</div></div></section>';
+    h+='<section style="padding-top:0"><div class="wrap"><h2>Data involved</h2><div class="chips" style="margin-top:14px">'+c.data.map(function(x){return '<span class="chip">'+esc(x)+'</span>';}).join('')+'</div></div></section>';
+    h+='<section style="padding-top:0"><div class="wrap"><h2>Watch out for</h2><div class="callout stack" style="margin-top:14px">'+c.watch.map(function(x){return '<div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg><p>'+esc(x)+'</p></div>';}).join('')+'</div></div></section>';
+    h+='<section style="padding-top:0"><div class="wrap"><h2>Related pages</h2><div class="relgrid" style="margin-top:14px">'+c.related.map(function(r){ return '<button type="button" class="rel" data-go="'+r.page+'"><small>'+esc(GROUPS[GRP[r.page]][0])+'</small><strong>'+esc(dec(LABEL[r.page]))+'</strong><span>'+esc(r.why)+'</span><em>Open page &rarr;</em></button>'; }).join('')+'</div></div></section>';
+    h+=sampleSection(id,true);
+    var pv=p.cards[k-1], nx=p.cards[k+1];
+    h+='<div class="dpager"><button type="button" '+(pv?'data-go="'+id+'/'+slug(pv.t)+'"':'disabled')+'>&larr; '+(pv?esc(dec(pv.t)):'')+'</button><button type="button" data-go="'+id+'">Back to '+esc(dec(p.label))+'</button><button type="button" '+(nx?'data-go="'+id+'/'+slug(nx.t)+'"':'disabled')+'>'+(nx?esc(dec(nx.t)):'')+' &rarr;</button></div>';
+    return h; }
+
+  /* ---------- Analyzer ---------- */
+  var AZ={res:null,title:'',cat:'all',band:'all',q:'',only:true,limit:120,open:null,src:'mixed'};
+  function renderAnalyzerShell(){
+    var h=VIEW_ICON(ICONS.play)+'<div class="eyebrow">Live Demo</div><h1>Log Analyzer</h1><p>Load sample logs or paste your own. The page classifies every line, scores it, groups incidents and writes a report.</p></div></div>';
+    h+='<div class="demo-wrap"><div class="azbar"><label class="tfil"><span>Sample logs</span><select id="az-src" aria-label="Sample source"><option value="mixed">Linux, Windows and application</option><option value="linux">Linux servers</option><option value="windows">Windows servers</option></select></label><button type="button" class="btn" id="az-load">Load sample</button><label class="btn ghost filebtn">Open a log file<input type="file" id="az-file" accept=".log,.txt,text/plain" hidden></label><button type="button" class="btn ghost" id="az-clear">Clear</button></div>';
+    h+='<label class="tfil" style="max-width:none"><span>Or paste log lines here (Linux syslog or Windows events with an ISO time)</span><textarea id="az-text" rows="5" spellcheck="false" placeholder="Dec  8 03:12:45 web01 sshd[1234]: Failed password for invalid user admin from 203.0.113.45 port 51234 ssh2"></textarea></label><button type="button" class="btn" id="az-run">Analyse pasted text</button><div id="az-out"></div></div>'; return h; }
+  function azTimeline(R){ var ts=R.filter(function(o){return o.ms!=null&&o.cat!=='Normal';}); if(!ts.length) return ''; var mn=Math.min.apply(null,R.map(function(o){return o.ms==null?1e18:o.ms;})), mx=Math.max.apply(null,R.map(function(o){return o.ms==null?0:o.ms;})); var B=30*60000, n=Math.max(1,Math.ceil((mx-mn+1)/B)), b=[]; for(var i=0;i<n;i++) b.push({v:0,inc:false,max:'Low'});
+    ts.forEach(function(o){ var i=Math.min(n-1,Math.floor((o.ms-mn)/B)); b[i].v++; if(o.inc) b[i].inc=true; if(o.band==='Critical') b[i].max='Critical'; else if(o.band==='High'&&b[i].max!=='Critical') b[i].max='High'; });
+    var W=700,H=190,Bt=30,mxv=Math.max.apply(null,b.map(function(x){return x.v;}).concat([1])),bw=(W-20)/n; var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Events that are not normal, per 30 minutes">';
+    b.forEach(function(x,i){ var hh=(H-Bt-18)*x.v/mxv, xx=10+i*bw, col=x.inc?'#c0392b':'#2f6fed'; s+='<rect x="'+(xx+1)+'" y="'+(H-Bt-hh)+'" width="'+Math.max(2,bw-2)+'" height="'+hh+'" rx="2" fill="'+col+'"><title>'+fdt(mn+i*B)+' UTC: '+x.v+' events</title></rect>'; if(i%Math.ceil(n/8)===0) s+='<text x="'+(xx)+'" y="'+(H-10)+'" class="ct">'+two(new Date(mn+i*B).getUTCHours())+':'+two(new Date(mn+i*B).getUTCMinutes())+'</text>'; });
+    return s+'</svg>'; }
+  function azFiltered(){ var R=AZ.res.rows; var q=AZ.q.toLowerCase(); return R.filter(function(o){ if(AZ.only&&o.cat==='Normal') return false; if(AZ.cat!=='all'&&o.cat!==AZ.cat) return false; if(AZ.band!=='all'&&o.band!==AZ.band) return false; if(q&&o.raw.toLowerCase().indexOf(q)<0) return false; return true; }).sort(function(a,b){return b.score-a.score||a.idx-b.idx;}); }
+  function azTable(){ var f=azFiltered(), shown=f.slice(0,AZ.limit), h='';
+    h+='<div class="tscroll tall"><table class="dt"><thead><tr><th>Priority</th><th>Time (UTC)</th><th>Host</th><th>Class</th><th>Message</th><th>Conf.</th></tr></thead><tbody>';
+    shown.forEach(function(o){ h+='<tr class="azr'+(AZ.open===o.idx?' open':'')+'" data-i="'+o.idx+'" tabindex="0" role="button" aria-expanded="'+(AZ.open===o.idx)+'"><td>'+bdg(o.band)+' <b>'+o.score+'</b></td><td>'+fdt(o.ms)+'</td><td>'+esc(o.host)+'</td><td>'+catb(o.cat)+'</td><td class="mono">'+esc(o.msg.slice(0,140))+(o.inc?' <span class="tag">incident</span>':'')+'</td><td>'+Math.round(o.conf*100)+'</td></tr>';
+      if(AZ.open===o.idx){ var pr=Object.keys(o.probs).sort(function(a,b){return o.probs[b]-o.probs[a];}).slice(0,3); h+='<tr class="exp"><td colspan="6"><div class="expb"><div><b>Raw line</b><div class="mono">'+esc(o.raw)+'</div></div><div><b>Template</b><div class="mono">'+esc(o.tpl)+'</div></div><div><b>Top classes</b> '+pr.map(function(c){return esc(LA.CAT_LABEL[c])+' '+Math.round(o.probs[c]*100)+'%';}).join(', ')+'</div><div><b>Score</b> class weight '+LA.CAT_W[o.cat]+' &times; (1 + severity '+o.sev+' [' +LA.SEV[o.sev]+']) &times; rarity '+o.rarity.toFixed(2)+(o.inc?' + incident bonus':'')+(o.burst?' + burst bonus':'')+' = '+o.rs.toFixed(1)+', scaled to '+o.score+' of 100. Seen '+o.tcount+' time'+(o.tcount>1?'s':'')+' in this file.</div></div></td></tr>'; } });
+    h+='</tbody></table></div><div class="tcount">Showing '+shown.length+' of '+f.length+' matching lines'+(f.length>shown.length?' <button type="button" class="btn ghost sm" id="az-more">Show more</button>':'')+'</div>'; return h; }
+  function azRender(){ var out=$('#az-out'), res=AZ.res; if(!res){ out.innerHTML=''; return; } var R=res.rows;
+    if(!R.length){ out.innerHTML='<p class="empty">No lines to analyse.</p>'; return; }
+    var cnt={}; LA.CATS.forEach(function(c){ cnt[c]=0; }); R.forEach(function(o){ cnt[o.cat]++; });
+    var nn=R.length-cnt.Normal, crit=R.filter(function(o){return o.band==='Critical';}).length, unk=R.filter(function(o){return o.ms==null;}).length;
+    var h='<div class="tiles"><div class="tile"><span>Lines analysed</span><b>'+R.length+'</b></div><div class="tile"><span>Not normal</span><b>'+nn+'</b></div><div class="tile"><span>Critical lines</span><b>'+crit+'</b></div><div class="tile"><span>Incidents</span><b>'+res.incidents.length+'</b></div><div class="tile"><span>Alerts</span><b>'+res.alerts.length+'</b></div></div>';
+    if(unk) h+='<p class="note">'+unk+' line'+(unk>1?'s have':' has')+' no recognisable timestamp, so they are not placed on the timeline or grouped.</p>';
+    h+='<div class="cgrid"><div class="cbox"><h3>Lines by class</h3>'+hbar(LA.CATS.map(function(c){return {l:LA.CAT_LABEL[c],v:cnt[c],c:LA.CAT_COLOR[c]};}),'Lines by class')+'</div><div class="cbox"><h3>Events that are not normal, per 30 minutes</h3>'+azTimeline(R)+'<p class="note">Red bars contain part of an incident.</p></div></div>';
+    h+='<h2 class="h2s">Alerts</h2>'; if(!res.alerts.length) h+='<p class="empty">No alerts raised.</p>'; else h+='<div class="alist">'+res.alerts.slice(0,12).map(function(a){ return '<button type="button" class="al" data-t="'+a.target+'">'+bdg(a.band)+'<span class="at"><b>'+esc(a.title)+'</b><small>'+esc(a.detail)+'</small></span><span class="sc">'+a.score+'</span></button>'; }).join('')+'</div>'+(res.alerts.length>12?'<p class="note">'+(res.alerts.length-12)+' more lower-ranked alerts are in the table below.</p>':'');
+    h+='<h2 class="h2s">Lines</h2><div class="fbar"><label class="tfil"><span>Class</span><select id="az-cat"><option value="all">All classes</option>'+LA.CATS.map(function(c){return '<option value="'+c+'"'+(AZ.cat===c?' selected':'')+'>'+esc(LA.CAT_LABEL[c])+'</option>';}).join('')+'</select></label><label class="tfil"><span>Priority</span><select id="az-band"><option value="all">All priorities</option>'+['Critical','High','Medium','Low'].map(function(b){return '<option value="'+b+'"'+(AZ.band===b?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label><label class="tfil"><span>Search</span><input type="search" id="az-q" value="'+esc(AZ.q)+'" placeholder="Search text"></label><label class="chk"><input type="checkbox" id="az-only"'+(AZ.only?' checked':'')+'> Hide normal activity</label></div><div id="az-table">'+azTable()+'</div>';
+    h+='<h2 class="h2s">Report</h2><div class="runbar"><button type="button" class="btn" id="az-rep">Generate report</button><button type="button" class="btn ghost" id="az-copy" hidden>Copy</button><button type="button" class="btn ghost" id="az-dl" hidden>Download .txt</button><span class="note" id="az-msg"></span></div><pre class="jsonp" id="az-report" hidden></pre>';
+    out.innerHTML=h; }
+  function azAnalyse(lines,title){ AZ.res=LA.analyse(lines); AZ.title=title; AZ.limit=120; AZ.open=null; AZ.cat='all'; AZ.band='all'; AZ.q=''; AZ.only=true; azRender(); }
+  function wireAnalyzer(){
+    if(!AZ.res){ var s=sample(); AZ.res=s.res; AZ.title='Generated sample (mixed)'; }
+    azRender();
+    $('#az-load').addEventListener('click',function(){ var v=$('#az-src').value, g=LA.generate(2026,v,v==='mixed'?420:380,true); azAnalyse(g.map(function(x){return x.raw;}),'Generated sample ('+v+')'); });
+    $('#az-run').addEventListener('click',function(){ var t=$('#az-text').value; azAnalyse(t.split(/\r?\n/),'Pasted text'); });
+    $('#az-clear').addEventListener('click',function(){ $('#az-text').value=''; AZ.res=null; azRender(); });
+    $('#az-file').addEventListener('change',function(e){ var f=e.target.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ azAnalyse(String(r.result).split(/\r?\n/),f.name); }; r.readAsText(f); });
+    var out=$('#az-out');
+    out.addEventListener('change',function(e){ var t=e.target; if(t.id==='az-cat') AZ.cat=t.value; else if(t.id==='az-band') AZ.band=t.value; else if(t.id==='az-only') AZ.only=t.checked; else return; AZ.limit=120; AZ.open=null; $('#az-table').innerHTML=azTable(); });
+    out.addEventListener('input',function(e){ if(e.target.id==='az-q'){ AZ.q=e.target.value; AZ.limit=120; $('#az-table').innerHTML=azTable(); } });
+    out.addEventListener('click',function(e){ var t=e.target;
+      var row=t.closest('.azr'); if(row){ var i=+row.dataset.i; AZ.open=AZ.open===i?null:i; $('#az-table').innerHTML=azTable(); return; }
+      if(t.id==='az-more'){ AZ.limit+=200; $('#az-table').innerHTML=azTable(); return; }
+      var al=t.closest('.al'); if(al){ var idx=+al.dataset.t, o=AZ.res.rows[idx]; AZ.cat='all'; AZ.band='all'; AZ.only=false; AZ.q=''; AZ.open=idx; AZ.limit=Math.max(AZ.limit,azFiltered().findIndex(function(x){return x.idx===idx;})+5); $('#az-cat').value='all'; $('#az-band').value='all'; $('#az-only').checked=false; $('#az-q').value=''; $('#az-table').innerHTML=azTable(); var r=document.querySelector('.azr.open'); if(r) r.scrollIntoView({block:'center'}); return; }
+      if(t.id==='az-rep'){ var txt=report(AZ.res,AZ.title); var pre=$('#az-report'); pre.textContent=txt; pre.hidden=false; $('#az-copy').hidden=false; $('#az-dl').hidden=false; return; }
+      if(t.id==='az-copy'){ var m=$('#az-msg'); try{ navigator.clipboard.writeText($('#az-report').textContent).then(function(){ m.textContent='Copied.'; },function(){ m.textContent='Copy was blocked, select the text instead.'; }); }catch(x){ m.textContent='Copy was blocked, select the text instead.'; } return; }
+      if(t.id==='az-dl'){ var b=new Blob([$('#az-report').textContent],{type:'text/plain'}), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='log-analysis-report.txt'; document.body.appendChild(a); a.click(); a.remove(); return; } });
+    out.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('azr')){ e.preventDefault(); e.target.click(); } });
+  }
+  /* ---------- Sample logs viewer ---------- */
+  function renderRaw(){
+    var s=sample(), h=VIEW_ICON(ICONS.log)+'<div class="eyebrow">Live Demo</div><h1>Sample Logs</h1><p>The generated files the demo reads, exactly as the servers would write them.</p></div></div><div class="demo-wrap"><div class="tabs">';
+    var tabs=[['all','All lines'],['linux','Linux'],['windows','Windows'],['app','Application']]; h+=tabs.map(function(t,i){return '<button type="button" class="tab'+(i?'':' on')+'" data-rt="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div><p class="note">'+s.gen.length+' lines for 8 December 2026, 00:00 to 12:00 UTC, including injected incidents: a brute-force run on a Linux web server and on a Windows domain controller, disk errors, a memory kill, a service crash loop and a cleared audit log.</p><div id="raw-body"></div><div class="runbar"><button type="button" class="btn" data-go="analyzer">Analyse these lines</button></div></div>'; return h; }
+  function rawBody(t){ var s=sample(); var rows=s.gen.filter(function(o){return t==='all'||o.src===t;}); $('#raw-body').innerHTML=table(['Line','Source','Generated label'],rows.map(function(o){return [{h:'<span class="mono">'+esc(o.raw)+'</span>'},o.src,LA.CAT_LABEL[o.truth]];})); }
+  /* ---------- Model page ---------- */
+  function renderModel(){
+    var e=LA.evaluate(), M=LA.MODEL, h=VIEW_ICON(ICONS.ml)+'<div class="eyebrow">Live Demo</div><h1>Model &amp; Accuracy</h1><p>The Naive Bayes classifier is trained in your browser when the page loads, then tested on lines it has not seen.</p></div></div><div class="demo-wrap">';
+    h+='<div class="tiles"><div class="tile"><span>Training lines</span><b>'+e.trainN+'</b></div><div class="tile"><span>Test lines</span><b>'+e.n+'</b></div><div class="tile"><span>Vocabulary</span><b>'+e.vocab+'</b></div><div class="tile"><span>Test accuracy</span><b>'+(e.acc*100).toFixed(1)+'%</b></div></div>';
+    h+='<div class="callout"><div class="row"><div><b>Read this first.</b> Training and test lines are both generated from the same message templates, with different random choices. Real server logs are messier, so real accuracy would be lower. The figures show that the method works, not how it would score on your servers.</div></div></div>';
+    h+='<h2 class="h2s">Per-class results</h2>'+table(['Class','Test lines','Precision','Recall','F1'],e.per.map(function(p){return [LA.CAT_LABEL[p.cat],p.support,p.precision.toFixed(2),p.recall.toFixed(2),p.f1.toFixed(2)];}),{filter:false});
+    h+='<h2 class="h2s">Confusion matrix</h2><p class="note">Rows are the true class, columns the predicted class. Highlighted cells are mistakes.</p><div class="tscroll"><table class="dt cm"><thead><tr><th>True \\ Predicted</th>'+LA.CATS.map(function(c){return '<th>'+esc(LA.CAT_LABEL[c])+'</th>';}).join('')+'</tr></thead><tbody>'+LA.CATS.map(function(a){return '<tr><th scope="row">'+esc(LA.CAT_LABEL[a])+'</th>'+LA.CATS.map(function(b){ var v=e.conf[a][b]; return '<td class="'+(a===b?'diag':(v?'miss':''))+'">'+v+'</td>'; }).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+    h+='<h2 class="h2s">Strongest words per class</h2><p class="note">Words with the highest probability in one class compared with the others. This is how the model can explain itself.</p><div class="cgrid">'+LA.CATS.filter(function(c){return c!=='Normal';}).map(function(c){ var sc=[]; Object.keys(M.cnt[c]).forEach(function(w){ if(w.indexOf('_')>0&&w.indexOf('proc_')===0) return; var p=(M.cnt[c][w]+.5)/(M.tot[c]+.5*M.V), q=0,tt=0; LA.CATS.forEach(function(d){ if(d!==c){ q+=(M.cnt[d][w]||0); tt+=M.tot[d]; } }); q=(q+.5)/(tt+.5*M.V); if(M.cnt[c][w]>=8) sc.push([w,Math.log(p/q)]); }); sc.sort(function(a,b){return b[1]-a[1];}); return '<div class="cbox"><h3>'+esc(LA.CAT_LABEL[c])+'</h3><div class="chips">'+sc.slice(0,10).map(function(x){return '<span class="chip">'+esc(x[0].replace(/_/g,' '))+'</span>';}).join('')+'</div></div>'; }).join('')+'</div>';
+    h+='<h2 class="h2s">Try a line</h2><label class="tfil" style="max-width:none"><span>Type or paste one log line</span><input type="text" id="try-in" value="Dec  8 04:10:11 db01 kernel: blk_update_request: I/O error, dev sda, sector 88213" style="max-width:none"></label><div id="try-out"></div></div>'; return h; }
+  function tryLine(){ var v=$('#try-in').value, o=LA.parseLine(v,0), p=LA.predict(o), pr=Object.keys(p.probs).sort(function(a,b){return p.probs[b]-p.probs[a];});
+    $('#try-out').innerHTML='<div class="trybox"><div>'+catb(p.cat)+' <b>'+Math.round(p.conf*100)+' percent confident</b></div><div class="note">Template: <span class="mono">'+esc(LA.template(o.msg))+'</span></div>'+hbar(pr.slice(0,4).map(function(c){return {l:LA.CAT_LABEL[c],v:Math.round(p.probs[c]*100),c:LA.CAT_COLOR[c]};}),'Class probabilities in percent')+'</div>'; }
+
+  /* ---------- shell and routing ---------- */
+  var items=[], heads=[], bodies=[];
+  function build(){ var h=''; GROUPS.forEach(function(g,gi){ h+='<div class="sg"><button type="button" class="sg-head" id="gh-'+gi+'" aria-expanded="false" aria-controls="gb-'+gi+'"><span class="nm">'+esc(g[0])+'</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><div class="sg-body" id="gb-'+gi+'" hidden>'+g[1].map(function(id){return '<button type="button" class="item" id="tab-'+id+'" data-view="'+id+'">'+esc(dec(LABEL[id]))+'</button>';}).join('')+'</div></div>'; }); side.innerHTML=h;
+    items=ORDER.map(function(id){return $('#tab-'+id);}); heads=[].slice.call(document.querySelectorAll('.sg-head')); bodies=[].slice.call(document.querySelectorAll('.sg-body')); }
+  function setGroup(g){ heads.forEach(function(h,k){ var o=k===g; h.setAttribute('aria-expanded',o); bodies[k].hidden=!o; }); }
+  function mark(id){ items.forEach(function(t,j){ if(ORDER[j]===id) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current'); }); setGroup(GRP[id]); var t=$('#tab-'+id); if(t) t.scrollIntoView({block:'nearest'}); }
+  function closeNav(){ document.body.classList.remove('nav-open'); $('#menuBtn').setAttribute('aria-expanded','false'); }
+  function go(h){ if(location.hash.slice(1)===h) route(true); else { location.hash=h; route(); } }
+  function route(force){
+    if(!force&&location.hash===last) return; last=location.hash;
+    var raw=location.hash.slice(1); try{ raw=decodeURIComponent(raw); }catch(e){} var parts=raw.split('/'), id=parts[0], sl=parts[1];
+    if(ORDER.indexOf(id)<0){ id='home'; sl=null; }
+    var title;
+    if(id==='home'){ main.innerHTML=renderHome(); title='Overview'; }
+    else if(id==='analyzer'){ main.innerHTML=renderAnalyzerShell(); wireAnalyzer(); title='Log Analyzer'; }
+    else if(id==='rawlogs'){ main.innerHTML=renderRaw(); rawBody('all'); title='Sample Logs'; main.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('[data-rt]'); if(!b) return; [].forEach.call(main.querySelectorAll('.tab'),function(t){ t.classList.toggle('on',t===b); }); rawBody(b.dataset.rt); }); }
+    else if(id==='model'){ main.innerHTML=renderModel(); title='Model & Accuracy'; $('#try-in').addEventListener('input',tryLine); tryLine(); }
+    else if(sl && PAGES[id].cards.some(function(c){return slug(c.t)===sl;})){ main.innerHTML=renderDetail(id,sl); title=dec(PAGES[id].cards.filter(function(c){return slug(c.t)===sl;})[0].t); }
+    else { main.innerHTML=renderPage(id); title=dec(PAGES[id].title); }
+    mark(id); mTitle.textContent=title; document.title=title+' | AI Log Analysis';
+    var n=ORDER.indexOf(id), pg=''; if(!sl){ pg='<div class="pager"><button type="button" '+(n>0?'data-go="'+ORDER[n-1]+'"':'disabled')+'>&larr; Previous</button><button type="button" '+(n<ORDER.length-1?'data-go="'+ORDER[n+1]+'"':'disabled')+'>Next &rarr;</button></div>'; main.insertAdjacentHTML('beforeend',pg); }
+    window.scrollTo({top:0,left:0,behavior:'instant'}); closeNav(); }
+  build();
+  document.addEventListener('click',function(e){ var it=e.target.closest('.item'); if(it){ go(it.dataset.view); return; } var hd=e.target.closest('.sg-head'); if(hd){ var k=heads.indexOf(hd); setGroup(hd.getAttribute('aria-expanded')==='true'?-1:k); return; }
+    var g=e.target.closest('[data-go]'); if(g&&!g.disabled){ go(g.getAttribute('data-go')); return; } var c=e.target.closest('[data-slug]'); if(c) go(c.dataset.page+'/'+c.dataset.slug); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeNav(); if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.card[data-slug]')){ e.preventDefault(); go(e.target.dataset.page+'/'+e.target.dataset.slug); } });
+  $('#menuBtn').addEventListener('click',function(){ var o=document.body.classList.toggle('nav-open'); this.setAttribute('aria-expanded',o); });
+  $('#scrim').addEventListener('click',closeNav);
+  window.addEventListener('hashchange',function(){ route(); });
+  route();
+})();
+</script>
+</body></html>
